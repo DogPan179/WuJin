@@ -47,6 +47,9 @@
 .refund .irow .v.rf-success { color: #16A34A; }
 .refund .irow .v.rf-rejected, .refund .irow .v.rf-failed { color: #E23D3D; }
 
+.refund-imgs { display: flex; flex-wrap: wrap; gap: 12rpx; justify-content: flex-end; margin-top: 8rpx; }
+.rf-img { width: 110rpx; height: 110rpx; border-radius: 8rpx; background: #f2f4f7; }
+
 .bar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 18rpx;
   padding: 20rpx 32rpx calc(20rpx + env(safe-area-inset-bottom)); background: #fff; box-shadow: 0 -4rpx 16rpx rgba(26, 29, 33, 0.06); }
 .bar-btn { margin: 0; flex: 0 1 auto; min-width: 176rpx; font-size: 27rpx; }

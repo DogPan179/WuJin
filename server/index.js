@@ -204,6 +204,7 @@ function refundView(order) {
     amount: Number(r.amount) || 0,
     reason: r.reason || '',
     note: r.note || '',
+    images: Array.isArray(r.images) ? r.images : [],
     channel: r.channel || 'wechat',
     appliedAt: r.appliedAt || '',
     decidedAt: r.decidedAt || '',
@@ -633,11 +634,12 @@ function createServer({ env = process.env, payment = wpay } = {}) {
         const b = await readBody(req);
         const reason = text(b.reason, 60);
         if (!reason) return bad(res, 400, '请选择退款原因');
+        const images = (Array.isArray(b.images) ? b.images.slice(0, 6) : []).map(canonicalImage).filter(Boolean);
         o.refundCount = nonnegativeInt(o.refundCount) + 1;
         o.refund = {
           state: 'applied', outRefundNo: o.id + 'R' + o.refundCount, from: o.status,
           amount: yuanOf(o.total), amountCents: cents(o.total) || 0,
-          reason, note: text(b.note, 200), appliedAt: fmtNow(), appliedBy: 'customer', channel: 'wechat'
+          reason, note: text(b.note, 200), images, appliedAt: fmtNow(), appliedBy: 'customer', channel: 'wechat'
         };
         o.status = 'refunding';
         storage.save();

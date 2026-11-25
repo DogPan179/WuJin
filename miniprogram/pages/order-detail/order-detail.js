@@ -79,7 +79,8 @@ Page({
     const rf = o.refund && typeof o.refund === 'object' ? Object.assign({}, o.refund, {
       stateText: REFUND_STATE_TEXT[o.refund.state] || '处理中',
       amountText: money(o.refund.amount),
-      channelText: o.refund.channel === 'offline' ? '商家线下退款' : '微信原路退回'
+      channelText: o.refund.channel === 'offline' ? '商家线下退款' : '微信原路退回',
+      images: (o.refund.images || []).map(api.imageUrl)
     }) : null;
     this.setData({
       loading: false,
@@ -103,7 +104,7 @@ Page({
   /* wxml 里不能直接绑定 load：load 的第一个参数会被当成 retried 事件对象 */
   refresh() { this.load(); },
 
-  /* 申请退款：选原因 → 选填说明 → 提交，之后由商家在后台处理 */
+  /* 申请退款：跳转至申请页，由用户填写原因与上传图片 */
   refund() {
     const id = this.data.id;
     if (!id) return;
@@ -112,30 +113,12 @@ Page({
       wx.showToast({ title: '该订单已在退款流程中', icon: 'none' });
       return;
     }
-    wx.showActionSheet({
-      itemList: api.REFUND_REASONS,
-      success: pick => {
-        const reason = api.REFUND_REASONS[pick.tapIndex];
-        wx.showModal({
-          title: '退款说明',
-          editable: true,
-          placeholderText: '选填，例如商品破损情况（200 字内）',
-          confirmText: '提交申请',
-          success: res => {
-            if (!res.confirm) return;
-            wx.showLoading({ title: '提交中', mask: true });
-            api.applyRefund(id, { reason, note: (res.content || '').slice(0, 200) }).then(() => {
-              wx.hideLoading();
-              wx.showToast({ title: '已提交，等待商家处理', icon: 'none' });
-              this.load();
-            }).catch(err => {
-              wx.hideLoading();
-              wx.showToast({ title: (err && err.message) || '申请失败，请稍后再试', icon: 'none' });
-            });
-          }
-        });
-      }
-    });
+    wx.navigateTo({ url: '/pages/refund-apply/refund-apply?id=' + encodeURIComponent(id) });
+  },
+
+  previewRefundImage(e) {
+    const src = e.currentTarget.dataset.src;
+    wx.previewImage({ current: src, urls: this.data.order.refund.images });
   },
 
   pay() {

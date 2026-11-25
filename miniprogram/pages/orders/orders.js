@@ -60,6 +60,7 @@ Page({
     api.getOrders().then(list => {
       const orders = list.map(o => {
         const discount = Number(o.discount) || 0;
+        const rf = o.refund;
         return Object.assign({}, o, {
           totalText: money(o.total),
           discountText: discount > 0 ? money(discount) : '',
@@ -67,7 +68,8 @@ Page({
           count: (o.items || []).reduce((s, i) => s + i.count, 0),
           items: (o.items || []).map(i => Object.assign({}, i, { priceText: money(i.price) })),
           reviewed: o.reviewed === true,
-          shippingNo: (o.shipping && o.shipping.no) || ''
+          shippingNo: (o.shipping && o.shipping.no) || '',
+          refundable: o.refundable === true && (!rf || rf.state === 'rejected' || rf.state === 'failed')
         });
       });
       this.setData({ loading: false });
@@ -186,30 +188,7 @@ Page({
       wx.showToast({ title: '该订单当前不可申请退款', icon: 'none' });
       return;
     }
-    wx.showActionSheet({
-      itemList: api.REFUND_REASONS,
-      success: pick => {
-        const reason = api.REFUND_REASONS[pick.tapIndex];
-        wx.showModal({
-          title: '退款说明',
-          editable: true,
-          placeholderText: '选填，例如商品破损情况（200 字内）',
-          confirmText: '提交申请',
-          success: res => {
-            if (!res.confirm) return;
-            wx.showLoading({ title: '提交中', mask: true });
-            api.applyRefund(order.id, { reason, note: (res.content || '').slice(0, 200) }).then(() => {
-              wx.hideLoading();
-              wx.showToast({ title: '已提交，等待商家处理', icon: 'none' });
-              this.load();
-            }).catch(err => {
-              wx.hideLoading();
-              wx.showToast({ title: (err && err.message) || '申请失败，请稍后再试', icon: 'none' });
-            });
-          }
-        });
-      }
-    });
+    wx.navigateTo({ url: '/pages/refund-apply/refund-apply?id=' + encodeURIComponent(order.id) });
   },
 
   openDetail(e) {

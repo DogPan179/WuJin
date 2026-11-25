@@ -273,6 +273,11 @@ function applyRefund(id, payload) {
   const body = payload || {};
   const reason = String(body.reason || '').trim().slice(0, 60);
   const note = String(body.note || '').trim().slice(0, 200);
+  const images = (Array.isArray(body.images) ? body.images : []).slice(0, 6).map(v => {
+    const s = typeof v === 'string' ? v : '';
+    const base = config.apiBase + '/uploads/';
+    return s.indexOf(base) === 0 ? s.slice(config.apiBase.length) : s;
+  }).filter(Boolean);
   if (!reason) return Promise.reject(new Error('请选择退款原因'));
   if (config.useMock) {
     const orders = localOrders();
@@ -284,13 +289,13 @@ function applyRefund(id, payload) {
     o.refundCount = (o.refundCount || 0) + 1;
     o.refund = {
       state: 'applied', outRefundNo: o.id + 'R' + o.refundCount, from: o.status,
-      amount: o.total, reason, note, appliedAt: now, channel: 'wechat'
+      amount: o.total, reason, note, images, appliedAt: now, channel: 'wechat'
     };
     o.status = 'refunding';
     saveLocalOrders(orders);
     return Promise.resolve(o);
   }
-  return customerRequest('/api/orders/' + encodeURIComponent(id) + '/refund', { reason, note }, 'POST');
+  return customerRequest('/api/orders/' + encodeURIComponent(id) + '/refund', { reason, note, images }, 'POST');
 }
 
 /* ---------- 收货地址（服务端地址簿，默认地址排最前） ---------- */

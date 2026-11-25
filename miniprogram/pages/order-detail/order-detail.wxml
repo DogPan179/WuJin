@@ -64,7 +64,13 @@
       <view class="irow"><text class="k">退款状态</text><text class="v rf-{{order.refund.state}}">{{order.refund.stateText}}</text></view>
       <view class="irow"><text class="k">退款金额</text><text class="v">¥{{order.refund.amountText}}</text></view>
       <view class="irow"><text class="k">退款方式</text><text class="v">{{order.refund.channelText}}</text></view>
-      <view class="irow"><text class="k">退款原因</text><text class="v">{{order.refund.reason}}</text></view>
+      <view class="irow" wx:if="{{order.refund.reason}}"><text class="k">退款原因</text><text class="v">{{order.refund.reason}}</text></view>
+      <view class="irow" wx:if="{{order.refund.images && order.refund.images.length}}">
+        <text class="k">实拍图片</text>
+        <view class="v refund-imgs">
+          <image class="rf-img" wx:for="{{order.refund.images}}" wx:key="*this" src="{{item}}" mode="aspectFill" data-src="{{item}}" bindtap="previewRefundImage"></image>
+        </view>
+      </view>
       <view class="irow" wx:if="{{order.refund.note}}"><text class="k">商家说明</text><text class="v">{{order.refund.note}}</text></view>
       <view class="irow" wx:if="{{order.refund.appliedAt}}"><text class="k">申请时间</text><text class="v">{{order.refund.appliedAt}}</text></view>
       <view class="irow" wx:if="{{order.refund.refundedAt}}"><text class="k">退款时间</text><text class="v">{{order.refund.refundedAt}}</text></view>
