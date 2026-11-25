@@ -1,0 +1,79 @@
+<view class="page">
+  <!-- 模式一：选择地址 -->
+  <block wx:if="{{mode == 'pick'}}">
+    <view class="pick-hint">选择收货地址（快递配送）</view>
+    <view class="loading" wx:if="{{loading && !list.length}}">
+      <text class="spin">⏳</text>
+      <text class="tx">正在加载地址…</text>
+    </view>
+    <view class="acard {{chosenId == item.id ? 'sel' : ''}}" wx:for="{{list}}" wx:key="id"
+          data-id="{{item.id}}" bindtap="choose">
+      <view class="top">
+        <text class="nm">{{item.name}}</text>
+        <text class="ph">{{item.phone}}</text>
+        <text class="tagx" wx:if="{{item.def}}">默认</text>
+      </view>
+      <view class="dt">{{item.region[0]}}{{item.region[1]}}{{item.region[2]}} {{item.detail}}</view>
+      <view class="radio {{chosenId == item.id ? 'on' : ''}}"></view>
+      <view class="acts">
+        <text class="act" wx:if="{{!item.def}}" data-id="{{item.id}}" catchtap="setDefault">设为默认</text>
+        <text class="act" data-id="{{item.id}}" catchtap="edit">编辑</text>
+      </view>
+    </view>
+    <view class="empty" wx:if="{{!loading && !list.length}}">
+      <text class="em">📍</text>
+      <text class="tx">还没有收货地址</text>
+    </view>
+    <button class="btn btn-ghost addbtn" bindtap="newOne">＋ 新增收货地址</button>
+  </block>
+
+  <!-- 模式二：编辑 / 新增表单 -->
+  <block wx:else>
+    <view class="form">
+      <view class="f-row">
+        <text class="k">收货人 <text class="req">*</text></text>
+        <input class="v" placeholder="请填写姓名" value="{{form.name}}" data-f="name" bindinput="onInput" maxlength="20" />
+      </view>
+      <view class="f-row">
+        <text class="k">手机号 <text class="req">*</text></text>
+        <input class="v" type="number" placeholder="11 位手机号" value="{{form.phone}}" data-f="phone" bindinput="onInput" maxlength="11" />
+      </view>
+      <view class="f-row">
+        <text class="k">所在地区 <text class="req">*</text></text>
+        <picker mode="region" value="{{form.region}}" bindchange="onRegion" class="v">
+          <view wx:if="{{form.region[0]}}">{{form.region[0]}} {{form.region[1]}} {{form.region[2]}}</view>
+          <view wx:else class="ph">请选择省 / 市 / 区</view>
+        </picker>
+      </view>
+      <view class="f-row col">
+        <text class="k">详细地址 <text class="req">*</text></text>
+        <input class="v full" placeholder="街道、门牌号、楼层等" value="{{form.detail}}" data-f="detail" bindinput="onInput" maxlength="80" />
+      </view>
+      <view class="f-row">
+        <text class="k">标签</text>
+        <view class="tags">
+          <text class="tp {{form.tag == t ? 'on' : ''}}" wx:for="{{tags}}" wx:key="*this" data-t="{{item}}" bindtap="pickTag">{{item}}</text>
+        </view>
+      </view>
+      <view class="f-row">
+        <text class="k">设为默认</text>
+        <view class="sw {{form.def ? 'on' : ''}}" bindtap="toggleDef"><i></i></view>
+      </view>
+    </view>
+
+    <view class="consent" bindtap="toggleConsent">
+      <view class="cb {{consented ? 'on' : ''}}">{{consented ? '✓' : ''}}</view>
+      <view class="ct">
+        我已阅读并同意<text class="lk" catchtap="openAgreement">《用户服务协议》</text>和<text class="lk" catchtap="openPrivacy">《隐私政策》</text>，同意为下单与配送收集本页填写的收货人姓名、手机号与收货地址。
+      </view>
+    </view>
+
+    <view class="tip">为保障配送时效，请确保手机号可正常接听；地址仅用于本次订单配送，可随时在「我的 → 个人信息管理」中删除</view>
+    <button class="btn btn-primary save" bindtap="save">保存地址</button>
+    <view class="del-link" wx:if="{{form.id}}" bindtap="remove">删除该地址</view>
+  </block>
+
+  <privacy-popup show="{{showPrivacy}}" scene="新增/编辑收货地址"
+                 bind:agree="onPrivacyAgree" bind:disagree="onPrivacyDisagree" />
+</view>
+

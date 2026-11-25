@@ -1,0 +1,168 @@
+const api = require('../../utils/api');
+const site = require('../../utils/site');
+const money = n => Number(n || 0).toFixed(2);
+
+const REVIEW_PREVIEW = 3;
+
+Page({
+  data: {
+    id: '',
+    loading: true,
+    g: null,
+    priceText: '',
+    oldText: '',
+    paramRows: [],
+    favorited: false,
+    favBusy: false,
+    rating: '0.0',
+    reviewCount: 0,
+    soldOut: false,
+    reviews: [],
+    shownReviews: [],
+    showAllReviews: false,
+    s: {}
+  },
+
+  onLoad(opt) {
+    this.setData({ id: (opt && opt.id) || '' });
+    this.applySite();
+    site.load().then(() => this.applySite()).catch(() => {});
+    this.load();
+  },
+
+  // 应用商家后台配置的文案与图片
+  applySite() {
+    const patch = { s: site.snapshot() };
+    if (this.data.g) patch.paramRows = this.rowsFor(this.data.g);
+    this.setData(patch);
+  },
+
+  load() {
+    const id = this.data.id;
+    if (!id) {
+      this.setData({ loading: false, g: null });
+      return;
+    }
+    this.setData({ loading: true });
+    Promise.all([
+      api.getGoodsById(id, { auth: true }),
+      api.getCategories().catch(() => [])
+    ]).then(res => {
+      const g = res[0];
+      const cats = res[1] || [];
+      const c = cats.find(x => x.key === g.cat) || {};
+      g.catName = c.name || g.cat;
+      this.setData({
+        loading: false,
+        g,
+        priceText: money(g.price),
+        oldText: g.old ? money(g.old) : '',
+        paramRows: this.rowsFor(g),
+        favorited: g.favorited === true,
+        rating: (Number(g.rating) || 0).toFixed(1),
+        reviewCount: Number(g.reviewCount) || 0,
+        soldOut: !(g.stock > 0)
+      });
+      this.loadReviews();
+    }).catch(err => {
+      this.setData({ loading: false, g: null });
+      wx.showToast({ title: err.message || '商品加载失败', icon: 'none' });
+    });
+  },
+
+  // 评价：默认展示前 3 条，可页内展开全部
+  loadReviews() {
+    api.getGoodsReviews(this.data.id, 1, 10).then(data => {
+      const list = (data.list || []).map(r => ({
+        id: r.id,
+        nick: r.nick || '匿名用户',
+        rating: Number(r.rating) || 0,
+        stars: [1, 2, 3, 4, 5],
+        content: r.content || '',
+        images: r.images || [],
+        createdAt: r.createdAt || ''
+      }));
+      this.setData({
+        reviews: list,
+        shownReviews: list.slice(0, REVIEW_PREVIEW),
+        showAllReviews: false,
+        reviewCount: data.total || list.length,
+        rating: (Number(data.avgRating) || Number(this.data.rating) || 0).toFixed(1)
+      });
+    }).catch(() => {
+      this.setData({ reviews: [], shownReviews: [] });
+    });
+  },
+
+  toggleReviews() {
+    const open = !this.data.showAllReviews;
+    this.setData({
+      showAllReviews: open,
+      shownReviews: open ? this.data.reviews : this.data.reviews.slice(0, REVIEW_PREVIEW)
+    });
+  },
+
+  previewReviewImage(e) {
+    const { i, src } = e.currentTarget.dataset;
+    const urls = (this.data.shownReviews[Number(i)].images || []);
+    if (!urls.length) return;
+    wx.previewImage({ current: src, urls });
+  },
+
+  rowsFor(g) {
+    return [
+      { k: '分类', v: g.catName },
+      { k: '商品编号', v: g.id },
+      { k: '库存', v: g.stock + ' 件' },
+      { k: '销量', v: g.sales + ' 件' },
+      { k: '售后', v: site.get('goods.afterSale') }
+    ];
+  },
+
+  addToCart() {
+    const g = this.data.g;
+    if (!g) return;
+    if (g.stock <= 0) { wx.showToast({ title: '暂时缺货', icon: 'none' }); return; }
+    const app = getApp();
+    const it = app.globalData.cart.find(x => x.id === g.id);
+    if (it) it.count += 1;
+    else app.globalData.cart.push({
+      id: g.id, name: g.name, price: g.price, count: 1, checked: true,
+      em: g.em, bg: g.bg, image: g.image || '', stock: g.stock
+    });
+    app.saveCart();
+    wx.showToast({ title: '已加入购物车', icon: 'success' });
+  },
+
+  buyNow() {
+    const g = this.data.g;
+    if (!g || g.stock <= 0) return;
+    wx.setStorageSync('settle', {
+      type: 'buyNow',
+      items: [{ id: g.id, name: g.name, price: g.price, count: 1, em: g.em, bg: g.bg, image: g.image || '', stock: g.stock }]
+    });
+    wx.navigateTo({ url: '/pages/checkout/checkout' });
+  },
+
+  // 收藏：真实写库；登录态/网络异常时只提示，不改变按钮状态
+  toggleFav() {
+    const g = this.data.g;
+    if (!g || this.data.favBusy) return;
+    const next = !this.data.favorited;
+    this.setData({ favBusy: true });
+    const task = next ? api.addFavorite(g.id) : api.removeFavorite(g.id);
+    task.then(() => {
+      this.setData({ favorited: next, favBusy: false });
+      wx.showToast({ title: next ? '已收藏' : '已取消收藏', icon: 'none' });
+    }).catch(err => {
+      this.setData({ favBusy: false });
+      wx.showToast({ title: err.message || '操作失败，请稍后重试', icon: 'none' });
+    });
+  },
+
+  goFavorites() {
+    wx.navigateTo({ url: '/pages/favorites/favorites' });
+  },
+
+  noop() {}
+});

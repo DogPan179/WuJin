@@ -1,0 +1,44 @@
+<view class="page">
+  <view class="notice" wx:if="{{checking || confirming}}">{{confirming ? '正在确认微信支付结果…' : '正在查询订单状态…'}}</view>
+  <block wx:elif="{{ok}}">
+    <view class="res-ok">
+      <view class="circle">✓</view>
+      <view class="h2">{{s.paySuccessTitle}}</view>
+      <view class="amt"><text class="y">¥</text>{{total}}</view>
+      <view class="meta">
+        <view>订单号：{{id}}</view>
+        <view>{{s.payShipTip}}</view>
+      </view>
+    </view>
+    <view class="res-addr" wx:if="{{order}}">
+      <view class="t">📍 收货信息</view>
+      <view class="d">{{order.address.name}} {{order.address.phone}}</view>
+      <view class="d">{{order.address.text}}</view>
+    </view>
+    <view class="res-btns">
+      <button class="btn btn-ghost rb" bindtap="goHome">返回首页</button>
+      <button class="btn btn-primary rb" bindtap="goOrders">查看订单</button>
+    </view>
+    <view class="notice">{{payMode}}</view>
+  </block>
+
+  <block wx:else>
+    <view class="res-ok">
+      <view class="circle fail">✕</view>
+      <view class="h2">{{s.payFailTitle}}</view>
+      <view class="amt" wx:if="{{total != '0.00'}}"><text class="y">¥</text>{{total}}</view>
+      <view class="meta">
+        <view>{{order.status === 'pending' ? '订单已保留，可在订单列表查询状态' : '请在订单列表查看订单状态'}}</view>
+        <view wx:if="{{id}}">订单号：{{id}}</view>
+      </view>
+    </view>
+    <view class="res-btns">
+      <button class="btn btn-ghost rb" bindtap="goHome">返回首页</button>
+      <button class="btn btn-primary rb" wx:if="{{order.status === 'pending'}}" loading="{{paying}}" bindtap="retry">重新支付</button>
+      <button class="btn btn-primary rb" wx:else bindtap="goOrders">查看订单</button>
+    </view>
+    <view class="notice">{{payMode}}</view>
+    <view class="notice link" wx:if="{{order.status === 'pending'}}" bindtap="manualRefresh">未收到支付结果？点此刷新</view>
+  </block>
+</view>
+

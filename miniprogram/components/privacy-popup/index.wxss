@@ -1,0 +1,15 @@
+/* 隐私授权弹窗 */
+.pp-mask { position: fixed; left: 0; right: 0; top: 0; bottom: 0; background: rgba(0, 0, 0, .45); z-index: 999; display: flex; align-items: center; justify-content: center; padding: 0 40rpx; box-sizing: border-box; }
+.pp-sheet { width: 100%; max-width: 100%; box-sizing: border-box; background: #fff; border-radius: 32rpx; overflow: hidden; }
+.pp-hd { font-size: 32rpx; font-weight: 700; text-align: center; padding: 44rpx 32rpx 8rpx; color: #1A1D21; }
+.pp-bd { width: 100%; box-sizing: border-box; max-height: 46vh; }
+.pp-bd-in { padding: 20rpx 36rpx 0; box-sizing: border-box; }
+.pp-p { font-size: 26rpx; line-height: 1.7; color: #5A616B; margin-bottom: 16rpx; word-break: break-word; overflow-wrap: break-word; }
+.pp-li { font-size: 25rpx; line-height: 1.7; color: #5A616B; margin-bottom: 8rpx; word-break: break-word; overflow-wrap: break-word; }
+.pp-lk { color: #2F6FED; }
+.pp-consent { box-sizing: border-box; padding: 18rpx 36rpx 26rpx; font-size: 24rpx; line-height: 1.6; color: #8A9099; border-top: 2rpx solid #F2F3F5; word-break: break-word; }
+.pp-scene { font-size: 22rpx; color: #9AA1AC; padding: 12rpx 0 24rpx; }
+.pp-ft { display: flex; box-sizing: border-box; border-top: 2rpx solid #EDEFF2; }
+.pp-btn { flex: 1 1 0; min-width: 0; text-align: center; font-size: 30rpx; padding: 30rpx 0; white-space: nowrap; }
+.pp-btn.no { color: #9AA1AC; border-right: 2rpx solid #EDEFF2; }
+.pp-btn.yes { color: #E86A05; font-weight: 700; background: linear-gradient(135deg, #FFF7F0, #FFEFE1); }

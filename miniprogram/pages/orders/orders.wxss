@@ -1,0 +1,39 @@
+/* 订单列表 */
+.otabs { display: flex; background: #fff; padding: 0 12rpx; border-bottom: 2rpx solid #EDEFF2; position: sticky; top: 0; z-index: 5; }
+.otab { flex: 1; text-align: center; font-size: 27rpx; padding: 26rpx 0; color: #5A616B; position: relative; }
+.otab.on { color: #E86A05; font-weight: 700; }
+.otab.on::after { content: ""; position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: 56rpx; height: 6rpx; border-radius: 4rpx; background: #FF7A1A; }
+
+.order { background: #fff; border-radius: 24rpx; margin: 24rpx 32rpx 0; padding: 26rpx 30rpx; }
+.order .oh { display: flex; align-items: center; font-size: 27rpx; font-weight: 600; gap: 10rpx; }
+.order .oh .st { margin-left: auto; font-size: 24rpx; font-weight: 600; }
+.order .oh .go { font-size: 23rpx; font-weight: 400; color: #C2C7D0; margin-left: 8rpx; }
+.st.pending { color: #F5A524; }
+.st.paid { color: #2F6FED; }
+.st.shipped { color: #8B5CF6; }
+.st.done { color: #16A34A; }
+.st.refunding { color: #C77700; }
+.st.refunded { color: #8A929E; }
+.st.closed { color: #9AA1AC; }
+.order .oi { display: flex; gap: 20rpx; margin-top: 22rpx; align-items: center; }
+.order .oi .th { width: 120rpx; height: 120rpx; flex-shrink: 0; }
+.order .oi .bd { flex: 1; min-width: 0; }
+.order .oi .nm { font-size: 26rpx; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.order .oi .sp { font-size: 22rpx; color: #9AA1AC; margin-top: 6rpx; }
+.order .oi .pr { font-size: 26rpx; text-align: right; }
+.order .oi .pr text { display: block; font-size: 22rpx; color: #9AA1AC; margin-top: 6rpx; }
+.order .meta { display: flex; justify-content: space-between; font-size: 23rpx; color: #9AA1AC; margin-top: 20rpx; padding-top: 18rpx; border-top: 2rpx dashed #EDEFF2; }
+.order .meta b { color: #1A1D21; font-size: 27rpx; }
+.order .of { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 18rpx; margin-top: 20rpx; }
+.obtn { font-size: 25rpx; padding: 0 30rpx; line-height: 2.5; border-radius: 34rpx; border: 2rpx solid #EDEFF2; color: #5A616B; background: #fff; margin: 0; }
+.obtn::after { border: none; }
+.obtn.pri { border-color: #FFD9BC; color: #E86A05; background: #FFF6EF; font-weight: 600; }
+.obtn[disabled] { color: #9AA1AC; background: #F7F8FA; border-color: #EDEFF2; }
+.order .meta .dsc { color: #E86A05; }
+
+.loading { display: flex; flex-direction: column; align-items: center; padding: 140rpx 0; color: #9AA1AC; }
+.loading .spin { font-size: 64rpx; margin-bottom: 16rpx; }
+.loading .tx { font-size: 26rpx; }
+.ebtn { margin-top: 40rpx; width: 320rpx; }
+.ebtn::after { border: none; }
+

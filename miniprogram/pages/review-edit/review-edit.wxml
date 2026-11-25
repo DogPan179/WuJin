@@ -1,0 +1,67 @@
+<view class="page">
+  <view class="loading" wx:if="{{loading}}">
+    <text class="spin">⏳</text>
+    <text class="tx">正在加载订单…</text>
+  </view>
+
+  <view class="empty" wx:elif="{{fail}}">
+    <text class="em">✍️</text>
+    <view class="tx">{{fail}}</view>
+    <button class="btn btn-primary ebtn" bindtap="goOrders">返回订单列表</button>
+  </view>
+
+  <block wx:else>
+    <view class="card ro">
+      <view class="ro-i" wx:for="{{order.items}}" wx:key="id">
+        <view class="thumb th" style="background:{{item.bg}}">
+          <image wx:if="{{item.image}}" src="{{item.image}}" mode="aspectFill"></image>
+          <text wx:else class="em">{{item.em}}</text>
+        </view>
+        <view class="bd">
+          <view class="nm">{{item.name}}</view>
+          <view class="sp">编号 {{item.id}} · ¥{{item.priceText}} ×{{item.count}}</view>
+        </view>
+      </view>
+      <view class="ro-meta">订单号 {{order.id}} · 共 {{order.count}} 件</view>
+    </view>
+
+    <view class="card rv">
+      <view class="rv-t">商品评分</view>
+      <view class="stars">
+        <text class="star {{item <= rating ? 'on' : ''}}" wx:for="{{stars}}" wx:key="*this" data-v="{{item}}" bindtap="pickStar">★</text>
+        <text class="stx">{{ratingText}}</text>
+      </view>
+
+      <view class="txa">
+        <textarea class="ta" value="{{content}}" maxlength="{{maxContent}}" placeholder="说说商品的使用感受，帮助其他买家参考～" placeholder-class="ph" bindinput="onContent" auto-height></textarea>
+        <view class="cnt">{{contentLen}}/{{maxContent}}</view>
+      </view>
+
+      <view class="imgs">
+        <view class="img" wx:for="{{images}}" wx:key="url">
+          <image class="im" src="{{item.url}}" mode="aspectFill" data-i="{{index}}" bindtap="previewImage"></image>
+          <view class="up" wx:if="{{item.uploading}}">上传中</view>
+          <text class="del" data-i="{{index}}" catchtap="removeImage">×</text>
+        </view>
+        <view class="add" wx:if="{{images.length < maxImages}}" bindtap="chooseImage">
+          <text class="plus">＋</text>
+          <text class="addtx">图片</text>
+        </view>
+      </view>
+      <view class="img-tip">最多 {{maxImages}} 张图片，单张不超过 2 MB</view>
+
+      <view class="anon">
+        <view class="anon-bd">
+          <view class="t">匿名评价</view>
+          <view class="d">开启后不展示你的微信昵称</view>
+        </view>
+        <view class="sw {{anonymous ? 'on' : ''}}" bindtap="toggleAnon"><i></i></view>
+      </view>
+    </view>
+
+    <view class="pad safe-bottom"></view>
+    <view class="submit-bar">
+      <button class="btn btn-primary sbtn" loading="{{submitting}}" bindtap="submit">提交评价</button>
+    </view>
+  </block>
+</view>

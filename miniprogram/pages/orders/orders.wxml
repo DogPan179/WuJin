@@ -1,0 +1,74 @@
+<view class="page">
+  <view class="otabs">
+    <view class="otab {{tab == item.k ? 'on' : ''}}" wx:for="{{tabs}}" wx:key="k"
+          data-k="{{item.k}}" bindtap="switchTab">{{item.t}}</view>
+  </view>
+
+  <view class="loading" wx:if="{{loading && !shown.length}}">
+    <text class="spin">⏳</text>
+    <text class="tx">正在加载订单…</text>
+  </view>
+
+  <view class="order" wx:for="{{shown}}" wx:key="id">
+    <view class="oh" bindtap="openDetail" data-id="{{item.id}}">
+      <text>🏪 {{s.ordersStore}}</text>
+      <text class="st {{item.status}}">{{item.statusText}}</text>
+      <text class="go">详情 ›</text>
+    </view>
+    <view class="oi" wx:for="{{item.items}}" wx:for-item="gi" wx:key="id">
+      <view class="thumb th" style="background:{{gi.bg}}">
+        <image wx:if="{{gi.image}}" src="{{gi.image}}" mode="aspectFill"></image>
+        <text wx:else class="em">{{gi.em}}</text>
+      </view>
+      <view class="bd">
+        <view class="nm">{{gi.name}}</view>
+        <view class="sp">编号 {{gi.id}}</view>
+      </view>
+      <view class="pr">¥{{gi.priceText}}<text>×{{gi.count}}</text></view>
+    </view>
+    <view class="meta">
+      <text>{{item.createdAt}}</text>
+      <text>共 {{item.count}} 件<text class="dsc" wx:if="{{item.discountText}}"> · 优惠 -¥{{item.discountText}}</text> · 实付 <b>¥{{item.totalText}}</b></text>
+    </view>
+    <view class="of">
+      <block wx:if="{{item.status == 'pending'}}">
+        <button class="obtn" bindtap="cancel" data-o="{{item}}">取消订单</button>
+        <button class="obtn pri" bindtap="pay" data-o="{{item}}">去付款</button>
+      </block>
+      <block wx:elif="{{item.status == 'paid'}}">
+        <button class="obtn" wx:if="{{item.refundable}}" bindtap="refund" data-o="{{item}}">申请退款</button>
+        <button class="obtn" bindtap="remind" data-o="{{item}}">提醒发货</button>
+        <button class="obtn" open-type="contact" session-from="orders" bindcontact="noop">联系商家</button>
+      </block>
+      <block wx:elif="{{item.status == 'shipped'}}">
+        <button class="obtn" wx:if="{{item.refundable}}" bindtap="refund" data-o="{{item}}">申请退款</button>
+        <button class="obtn" bindtap="logistics" data-o="{{item}}">查看物流</button>
+        <button class="obtn pri" bindtap="confirm" data-o="{{item}}">确认收货</button>
+      </block>
+      <block wx:elif="{{item.status == 'done'}}">
+        <button class="obtn" wx:if="{{item.refundable}}" bindtap="refund" data-o="{{item}}">申请退款</button>
+        <button class="obtn" bindtap="logistics" data-o="{{item}}">查看物流</button>
+        <button class="obtn" wx:if="{{item.reviewed}}" disabled>已评价</button>
+        <button class="obtn" wx:else bindtap="review" data-o="{{item}}">评价</button>
+        <button class="obtn pri" bindtap="again" data-o="{{item}}">再次购买</button>
+      </block>
+      <block wx:elif="{{item.status == 'refunding'}}">
+        <button class="obtn" bindtap="openDetail" data-id="{{item.id}}">查看退款进度</button>
+        <button class="obtn pri" open-type="contact" session-from="orders" bindcontact="noop">联系商家</button>
+      </block>
+      <block wx:elif="{{item.status == 'refunded'}}">
+        <button class="obtn" bindtap="again" data-o="{{item}}">再次购买</button>
+        <button class="obtn pri" open-type="contact" session-from="orders" bindcontact="noop">联系商家</button>
+      </block>
+      <block wx:else>
+        <button class="obtn" bindtap="again" data-o="{{item}}">重新下单</button>
+      </block>
+    </view>
+  </view>
+
+  <view class="empty" wx:if="{{!loading && !shown.length}}">
+    <text class="em">🧾</text>
+    <text class="tx">{{emptyText}}</text>
+    <button class="btn btn-primary ebtn" bindtap="goHome">去逛逛</button>
+  </view>
+</view>

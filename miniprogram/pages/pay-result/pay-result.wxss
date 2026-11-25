@@ -1,0 +1,17 @@
+/* 支付结果 */
+.res-ok { text-align: center; background: #fff; border-radius: 24rpx; margin: 32rpx; padding: 60rpx 40rpx 50rpx; }
+.res-ok .circle { width: 148rpx; height: 148rpx; border-radius: 50%; background: #16A34A; color: #fff; font-size: 76rpx; display: flex; align-items: center; justify-content: center; margin: 0 auto 32rpx; box-shadow: 0 20rpx 48rpx rgba(22,163,74,.35); }
+.res-ok .circle.fail { background: #F5A524; box-shadow: 0 20rpx 48rpx rgba(245,165,36,.35); }
+.res-ok .h2 { font-size: 40rpx; font-weight: 700; }
+.res-ok .amt { font-size: 64rpx; font-weight: 800; margin-top: 16rpx; }
+.res-ok .amt .y { font-size: 34rpx; }
+.res-ok .meta { font-size: 24rpx; color: #9AA1AC; margin-top: 20rpx; line-height: 2; }
+.res-addr { background: #fff; border-radius: 24rpx; margin: 0 32rpx; padding: 28rpx 32rpx; }
+.res-addr .t { font-size: 27rpx; font-weight: 600; margin-bottom: 8rpx; }
+.res-addr .d { font-size: 24rpx; color: #5A616B; line-height: 1.7; }
+.res-btns { display: flex; gap: 24rpx; margin: 44rpx 32rpx; }
+.rb { flex: 1; font-size: 30rpx; }
+.rb::after { border: none; }
+.notice { text-align: center; font-size: 22rpx; color: #C4C9D1; padding: 30rpx; }
+.notice.link { color: #2F6BFF; padding-top: 0; }
+

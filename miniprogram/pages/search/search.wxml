@@ -1,0 +1,59 @@
+<view class="page">
+  <view class="search-top">
+    <view class="searchbar">
+      <text class="ic">🔍</text>
+      <input class="inp" placeholder="{{s.searchPlaceholder}}" value="{{kw}}"
+             bindinput="onInput" bindconfirm="onConfirm" confirm-type="search" focus="{{true}}" />
+      <text class="clr" wx:if="{{kw}}" bindtap="clearKw">✕</text>
+    </view>
+    <view class="btn-s" bindtap="onConfirm">{{s.searchBtn}}</view>
+  </view>
+
+  <!-- 有结果 / 已搜索 -->
+  <block wx:if="{{searched}}">
+    <view class="count">{{countText}}</view>
+    <view class="res-row" wx:for="{{results}}" wx:key="id" data-id="{{item.id}}" bindtap="goGoods">
+      <view class="thumb th" style="background:{{item.bg}}">
+        <image wx:if="{{item.image}}" src="{{item.image}}" mode="aspectFill"></image>
+        <text wx:else class="em">{{item.em}}</text>
+      </view>
+      <view class="bd">
+        <view class="nm">{{item.name}}</view>
+        <view class="sub">已售 {{item.sales}} ｜ 库存 {{item.stock}}</view>
+        <view class="tags">
+          <text wx:for="{{item.tags}}" wx:for-item="t" wx:key="*this" class="tag {{index % 2 ? 'tag-b' : 'tag-o'}}">{{t}}</text>
+        </view>
+        <view class="bot">
+          <view class="price"><text class="y">¥</text><text class="n">{{item.priceText}}</text></view>
+          <text class="old" wx:if="{{item.oldText}}">¥{{item.oldText}}</text>
+          <view class="add" catchtap="quickAdd" data-item="{{item}}">＋</view>
+        </view>
+      </view>
+    </view>
+    <view class="empty" wx:if="{{!results.length}}">
+      <text class="em">🔍</text>
+      <text class="tx">{{s.searchEmptyText}}</text>
+    </view>
+  </block>
+
+  <!-- 默认态 -->
+  <block wx:else>
+    <view class="block" wx:if="{{history.length}}">
+      <view class="block-t">{{s.searchHistoryTitle}}<text class="clr" bindtap="clearHistory">{{s.searchClearText}}</text></view>
+      <view class="words">
+        <text class="word" wx:for="{{history}}" wx:key="*this" data-w="{{item}}" bindtap="tapWord">{{item}}</text>
+      </view>
+    </view>
+    <view class="block">
+      <view class="block-t">{{s.searchHotTitle}}</view>
+      <view class="hot-list">
+        <view class="hot-i" wx:for="{{hot}}" wx:key="id" data-w="{{item.name}}" bindtap="tapWord">
+          <i>{{index + 1}}</i>
+          <text class="hw">{{item.name}}</text>
+          <text class="sales">已售 {{item.sales}}</text>
+        </view>
+      </view>
+    </view>
+  </block>
+</view>
+

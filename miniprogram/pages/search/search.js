@@ -1,0 +1,82 @@
+const api = require('../../utils/api');
+const site = require('../../utils/site');
+const money = n => Number(n).toFixed(2);
+
+function fmt(list) {
+  return list.map(g => Object.assign({}, g, {
+    priceText: money(g.price),
+    oldText: g.old ? money(g.old) : ''
+  }));
+}
+
+Page({
+  data: { kw: '', lastKw: '', results: [], hot: [], history: [], searched: false, countText: '', s: {} },
+
+  onLoad(opt) {
+    this.applySite();
+    site.load().then(() => this.applySite());
+    api.getGoods({}).then(list => {
+      const hot = list.slice().sort((a, b) => b.sales - a.sales).slice(0, 5);
+      this.setData({ hot });
+    });
+    const history = wx.getStorageSync('searchHistory') || [];
+    this.setData({ history });
+    if (opt && opt.kw) this.doSearch(opt.kw);
+  },
+
+  // 应用商家后台配置的文案与图片
+  applySite() {
+    this.setData({ s: site.snapshot(), countText: this.countText() });
+  },
+
+  countText() {
+    if (!this.data.searched) return '';
+    return site.get('search.countText').replace('{kw}', this.data.lastKw).replace('{n}', String(this.data.results.length));
+  },
+
+  onInput(e) { this.setData({ kw: e.detail.value }); },
+  clearKw() { this.setData({ kw: '', searched: false, results: [], countText: '' }); },
+  onConfirm() { this.doSearch(this.data.kw); },
+  tapWord(e) { const w = e.currentTarget.dataset.w; this.setData({ kw: w }); this.doSearch(w); },
+
+  doSearch(kw) {
+    kw = String(kw || '').trim();
+    if (!kw) { this.setData({ searched: false, results: [], countText: '' }); return; }
+    let history = (wx.getStorageSync('searchHistory') || []).filter(x => x !== kw);
+    history.unshift(kw);
+    history = history.slice(0, 8);
+    wx.setStorageSync('searchHistory', history);
+    api.getGoods({ kw }).then(list => {
+      const results = fmt(list);
+      this.setData({
+        results, searched: true, lastKw: kw, history,
+        countText: site.get('search.countText').replace('{kw}', kw).replace('{n}', String(results.length))
+      });
+    });
+  },
+
+  clearHistory() {
+    wx.removeStorageSync('searchHistory');
+    this.setData({ history: [] });
+    wx.showToast({ title: '已清空', icon: 'none' });
+  },
+
+  quickAdd(e) {
+    const g = e.currentTarget.dataset.item;
+    if (g.stock <= 0) { wx.showToast({ title: '暂时缺货', icon: 'none' }); return; }
+    const app = getApp();
+    const it = app.globalData.cart.find(x => x.id === g.id);
+    if (it) it.count += 1;
+    else app.globalData.cart.push({
+      id: g.id, name: g.name, price: g.price, count: 1, checked: true,
+      em: g.em, bg: g.bg, image: g.image || '', stock: g.stock
+    });
+    app.saveCart();
+    wx.showToast({ title: '已加入购物车', icon: 'success' });
+  },
+
+  goGoods(e) {
+    wx.navigateTo({ url: '/pages/goods-detail/goods-detail?id=' + e.currentTarget.dataset.id });
+  }
+});
+

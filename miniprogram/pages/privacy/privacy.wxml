@@ -1,0 +1,30 @@
+<view class="doc">
+  <view class="doc-hd">
+    <view class="t">隐私政策</view>
+    <view class="s">版本 {{meta.version}} · 更新日期 {{meta.updatedAt}} · 生效日期 {{meta.effectiveAt}}</view>
+  </view>
+
+  <view class="doc-note">
+    {{meta.operator}}（以下简称“我们”）深知个人信息对你的重要性。本政策说明我们在“{{meta.appName}}”微信小程序中收集哪些个人信息、为何收集、如何保存与共享，以及你可以行使的权利。我们遵循合法、正当、必要和诚信原则，仅收集实现功能所必需的最少信息。使用服务前请先阅读并同意本政策与<text class="lk" style="color:#2F6FED" bindtap="openAgreement">《用户服务协议》</text>。
+  </view>
+
+  <view class="sec">
+    <view class="h">一、我们收集哪些个人信息</view>
+    <view class="tbl">
+      <view class="tr th"><text class="c1">个人信息</text><text class="c2">收集场景与使用目的</text><text class="c3">是否必需</text></view>
+      <view class="tr" wx:for="{{items}}" wx:key="name">
+        <text class="c1">{{item.name}}</text>
+        <text class="c2">{{item.purpose}}</text>
+        <text class="c3">{{item.need}}</text>
+      </view>
+    </view>
+    <view class="p">我们不会收集：精确地理位置、通讯录、相册、相机、麦克风、剪贴板内容、身份证件号码、银行卡号、生物识别信息、健康与行踪轨迹信息。</view>
+  </view>
+
+  <view class="sec" wx:for="{{sections}}" wx:key="h">
+    <view class="h">{{item.h}}</view>
+    <view class="p" wx:for="{{item.ps}}" wx:for-item="p" wx:key="*this">{{p}}</view>
+  </view>
+
+  <view class="doc-ft">相关文件：<text style="color:#2F6FED" bindtap="openAgreement">《用户服务协议》</text></view>
+</view>

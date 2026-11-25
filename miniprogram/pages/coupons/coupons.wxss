@@ -1,0 +1,181 @@
+.page {
+  min-height: 100vh;
+  padding-bottom: 60rpx;
+  box-sizing: border-box;
+}
+
+.ctabs {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  background: #fff;
+  box-shadow: 0 2rpx 8rpx rgba(26, 29, 33, 0.04);
+}
+
+.ctab {
+  flex: 1;
+  text-align: center;
+  font-size: 27rpx;
+  color: #5A616B;
+  padding: 24rpx 0 20rpx;
+  position: relative;
+}
+
+.ctab.on {
+  color: #E86A05;
+  font-weight: 600;
+}
+
+.ctab.on::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 48rpx;
+  height: 6rpx;
+  margin-left: -24rpx;
+  border-radius: 4rpx;
+  background: #FF7A1A;
+}
+
+.ctab .num {
+  font-size: 20rpx;
+  color: #E5484D;
+  margin-left: 4rpx;
+}
+
+.loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 160rpx 0;
+  color: #9AA1AC;
+}
+
+.loading .spin {
+  font-size: 64rpx;
+  margin-bottom: 16rpx;
+}
+
+.loading .tx {
+  font-size: 26rpx;
+}
+
+.cp {
+  display: flex;
+  align-items: center;
+  margin: 24rpx 32rpx 0;
+  padding: 26rpx 26rpx;
+  background: #fff;
+  border-radius: 24rpx;
+}
+
+.face {
+  flex: none;
+  width: 184rpx;
+  padding: 20rpx 0;
+  border-radius: 18rpx;
+  background: linear-gradient(135deg, #FF9A3D, #E86A05);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.face.off {
+  background: linear-gradient(135deg, #D8DCE2, #B9BFC8);
+}
+
+.face .big {
+  font-size: 42rpx;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.face .sub {
+  font-size: 20rpx;
+  opacity: 0.92;
+  margin-top: 6rpx;
+  text-align: center;
+  padding: 0 6rpx;
+}
+
+.cp .bd {
+  flex: 1;
+  min-width: 0;
+  margin-left: 22rpx;
+}
+
+.cp .t {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #1A1D21;
+}
+
+.cp .d {
+  font-size: 22rpx;
+  color: #5A616B;
+  margin-top: 8rpx;
+  line-height: 1.4;
+  max-height: 62rpx;
+  overflow: hidden;
+}
+
+.cp .v {
+  font-size: 21rpx;
+  color: #9AA1AC;
+  margin-top: 8rpx;
+}
+
+.act {
+  flex: none;
+  margin-left: 16rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.cbtn {
+  margin: 0;
+  padding: 0 24rpx;
+  height: 58rpx;
+  line-height: 58rpx;
+  font-size: 23rpx;
+  color: #fff;
+  background: linear-gradient(135deg, #FF9A3D, #E86A05);
+  border-radius: 29rpx;
+}
+
+.cbtn::after {
+  border: none;
+}
+
+.cbtn.ghost {
+  margin-top: 14rpx;
+  color: #E86A05;
+  background: #FFF3EA;
+}
+
+.stat {
+  font-size: 22rpx;
+  color: #E86A05;
+  white-space: nowrap;
+}
+
+.stat.dim {
+  color: #9AA1AC;
+}
+
+.foot {
+  text-align: center;
+  font-size: 22rpx;
+  color: #C4C9D1;
+  padding: 40rpx 0 10rpx;
+}
+
+.empty .ebtn {
+  width: 320rpx;
+  margin-top: 32rpx;
+}

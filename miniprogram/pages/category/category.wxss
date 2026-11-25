@@ -1,0 +1,30 @@
+/* 分类页：左侧类目 + 右侧商品 */
+.page { height: 100vh; overflow: hidden; }
+.cat-body { display: flex; height: 100vh; background: #fff; }
+.left { width: 184rpx; background: #F5F6F8; flex-shrink: 0; height: 100%; }
+.left .li { height: 100rpx; display: flex; align-items: center; justify-content: center; font-size: 26rpx; color: #5A616B; position: relative; }
+.left .li.on { background: #fff; color: #E86A05; font-weight: 700; font-size: 28rpx; }
+.left .li.on::before { content: ""; position: absolute; left: 0; top: 26rpx; bottom: 26rpx; width: 8rpx; background: #FF7A1A; border-radius: 0 4rpx 4rpx 0; }
+.left-pad { height: 140rpx; }
+
+.right { flex: 1; height: 100%; padding: 24rpx; box-sizing: border-box; }
+.right-pad { height: 160rpx; }
+.rbanner { border-radius: 20rpx; padding: 24rpx 28rpx; display: flex; align-items: center; color: #8A4304; }
+.rbanner .rt { font-size: 30rpx; font-weight: 700; }
+.rbanner .rs { font-size: 22rpx; margin-top: 6rpx; opacity: .8; }
+.rbanner .em { margin-left: auto; font-size: 52rpx; }
+.rbanner .rb-img { width: 72rpx; height: 72rpx; border-radius: 14rpx; margin-left: auto; flex-shrink: 0; }
+
+.chips { display: flex; gap: 16rpx; margin: 24rpx 0; flex-wrap: wrap; }
+.chip { font-size: 24rpx; background: #F5F6F8; border-radius: 28rpx; padding: 10rpx 24rpx; color: #5A616B; }
+.chip.on { background: #FFF0E4; color: #E86A05; font-weight: 600; }
+
+.goods-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20rpx; }
+.gcard { background: #fff; border: 2rpx solid #EDEFF2; border-radius: 24rpx; overflow: hidden; }
+.gthumb { height: 220rpx; border-radius: 0; }
+.gi { padding: 16rpx 18rpx 22rpx; }
+.gi .nm { font-size: 25rpx; line-height: 1.45; height: 72rpx; overflow: hidden; font-weight: 500; }
+.gi .tags { margin-top: 10rpx; height: 32rpx; }
+.pr { display: flex; align-items: flex-end; margin-top: 14rpx; }
+.pr .old { color: #9AA1AC; font-size: 22rpx; text-decoration: line-through; margin-left: 12rpx; margin-bottom: 4rpx; }
+

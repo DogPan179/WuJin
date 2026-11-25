@@ -1,0 +1,69 @@
+/* 商品详情 */
+.hero { height: 560rpx; display: flex; align-items: center; justify-content: center; position: relative; }
+.hero .em { font-size: 220rpx; }
+.hero .hero-img { width: 100%; height: 100%; }
+.hero .cap { position: absolute; top: 88rpx; left: 0; right: 0; text-align: center; font-size: 24rpx; color: #9A5B18; letter-spacing: 10rpx; font-weight: 600; }
+.hero .dots { position: absolute; bottom: 26rpx; left: 0; right: 0; display: flex; justify-content: center; gap: 12rpx; }
+.hero .dots i { width: 12rpx; height: 12rpx; border-radius: 50%; background: rgba(0,0,0,.18); }
+.hero .dots i:first-child { width: 32rpx; border-radius: 6rpx; background: #fff; }
+
+.price-bar { background: #fff; display: flex; align-items: baseline; padding: 26rpx 32rpx 16rpx; gap: 18rpx; }
+.price-bar .old { color: #9AA1AC; text-decoration: line-through; font-size: 26rpx; }
+.price-bar .pro { background: #E5484D; color: #fff; font-size: 20rpx; padding: 6rpx 14rpx; border-radius: 8rpx; align-self: center; }
+.price-bar .sold { margin-left: auto; font-size: 24rpx; color: #9AA1AC; align-self: center; }
+
+.title-bar { background: #fff; padding: 8rpx 32rpx 28rpx; }
+.title-bar .h2 { font-size: 34rpx; line-height: 1.5; font-weight: 700; }
+.title-bar .tags { display: flex; gap: 10rpx; margin-top: 18rpx; flex-wrap: wrap; }
+
+.cell .v.red { color: #E5484D; }
+.svc { background: #fff; padding: 4rpx 32rpx 28rpx; display: flex; gap: 28rpx; font-size: 22rpx; color: #5A616B; border-top: 2rpx solid #EDEFF2; padding-top: 24rpx; }
+.svc text::before { content: "✓ "; color: #16A34A; font-weight: 700; }
+
+.detail-strip { margin-top: 20rpx; background: #fff; padding: 32rpx; }
+.detail-strip .t { font-size: 26rpx; color: #9AA1AC; letter-spacing: 4rpx; text-align: center; }
+.detail-strip .desc { font-size: 27rpx; line-height: 1.7; color: #5A616B; margin-top: 20rpx; }
+.params { display: flex; padding: 18rpx 0; border-bottom: 2rpx solid #EDEFF2; font-size: 25rpx; }
+.params .pk { color: #9AA1AC; width: 170rpx; }
+.params .pv { flex: 1; color: #1A1D21; }
+.detail-strip .ph { margin-top: 24rpx; height: 300rpx; border-radius: 16rpx; background: repeating-linear-gradient(45deg, #F7F8FA 0 24rpx, #F1F3F6 24rpx 48rpx); display: flex; align-items: center; justify-content: center; color: #C4C9D1; font-size: 24rpx; }
+.pad { height: 160rpx; }
+
+.action-bar { position: fixed; left: 0; right: 0; bottom: 0; height: 116rpx; background: #fff; border-top: 2rpx solid #EDEFF2; display: flex; align-items: center; padding: 0 24rpx; gap: 18rpx; z-index: 20; }
+.action-bar .ico { width: 92rpx; text-align: center; font-size: 20rpx; color: #5A616B; display: flex; flex-direction: column; gap: 2rpx; }
+.action-bar .ico .i { font-size: 38rpx; }
+.abtn { flex: 1; font-size: 28rpx; padding: 0; }
+.abtn::after { border: none; }
+
+/* 客服/收藏按钮：用 button 时去掉默认样式 */
+.action-bar button.ico { background: transparent; margin: 0; padding: 0; line-height: 1.2; border-radius: 0; }
+.action-bar button.ico::after { border: none; }
+.action-bar .ico.on { color: #E86A05; }
+.action-bar .ico .t { font-size: 20rpx; }
+
+.loading { display: flex; flex-direction: column; align-items: center; padding: 200rpx 0; color: #9AA1AC; }
+.loading .spin { font-size: 64rpx; margin-bottom: 16rpx; }
+.loading .tx { font-size: 26rpx; }
+
+.title-bar .rate-row { display: flex; align-items: center; gap: 14rpx; margin-top: 12rpx; }
+.title-bar .rate-row .rt { font-size: 24rpx; color: #FFB020; font-weight: 600; }
+.title-bar .rate-row .rc { font-size: 22rpx; color: #9AA1AC; }
+
+.rv-card { margin-top: 20rpx; background: #fff; padding: 28rpx 32rpx; }
+.rv-hd { display: flex; align-items: baseline; }
+.rv-hd .rv-t { font-size: 28rpx; font-weight: 700; }
+.rv-hd .rv-s { margin-left: auto; font-size: 22rpx; color: #9AA1AC; }
+.rv-i { padding: 22rpx 0; border-bottom: 2rpx solid #EDEFF2; }
+.rv-i:last-of-type { border-bottom: none; }
+.rv-top { display: flex; align-items: center; }
+.rv-nick { font-size: 25rpx; color: #5A616B; }
+.rv-stars { margin-left: auto; display: flex; gap: 2rpx; }
+.rv-stars .s { font-size: 24rpx; color: #E4E7EC; }
+.rv-stars .s.on { color: #FFB020; }
+.rv-c { font-size: 26rpx; color: #1A1D21; line-height: 1.6; margin-top: 12rpx; word-break: break-all; }
+.rv-imgs { display: flex; flex-wrap: wrap; gap: 12rpx; margin-top: 14rpx; }
+.rv-img { width: 150rpx; height: 150rpx; border-radius: 12rpx; background: #F5F6F8; }
+.rv-time { font-size: 21rpx; color: #B4BAC4; margin-top: 12rpx; }
+.rv-more { text-align: center; font-size: 24rpx; color: #E86A05; padding-top: 22rpx; }
+.rv-empty { font-size: 24rpx; color: #9AA1AC; padding: 24rpx 0 8rpx; }
+

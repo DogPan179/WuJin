@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>五金商城 · 商家后台</title>
+<link rel="stylesheet" href="assets/admin.css">
+</head>
+<body>
+<header class="head">
+  <h1>五金商城 · 商家后台</h1>
+  <p id="modeLine">加载中…</p>
+  <div class="chips">
+    <span class="hchip o">数据看板</span><span class="hchip">商品管理</span><span class="hchip">新建/编辑商品</span>
+    <span class="hchip">分类管理</span><span class="hchip">订单管理</span><span class="hchip">支付设置</span>
+    <span class="hchip">对接微信支付 v3 · 真实 API</span>
+  </div>
+</header>
+
+<div class="wrap">
+<div class="shell">
+  <aside class="side">
+    <div class="logo"><span class="mk">🔧</span><span>五金商城<small>商家后台</small></span></div>
+    <nav class="menu">
+      <div class="mi on" data-t="dash" data-title="数据看板"><span class="em">📊</span>数据看板</div>
+      <div class="mi" data-t="goods" data-title="商品管理"><span class="em">📦</span>商品管理<span class="bdg" id="badgeGoods">–</span></div>
+      <div class="mi" data-t="new" data-title="商品编辑"><span class="em">➕</span><span id="newMenuText">新建商品</span></div>
+      <div class="mi" data-t="cats" data-title="分类管理"><span class="em">🗂️</span>分类管理</div>
+      <div class="mi" data-t="orders" data-title="订单管理"><span class="em">🧾</span>订单管理<span class="bdg" id="badgeOrders">–</span></div>
+      <div class="mi" data-t="reviews" data-title="评价管理"><span class="em">⭐</span>评价管理<span class="bdg" id="badgeReviews">–</span></div>
+      <div class="mi" data-t="coupons" data-title="优惠券管理"><span class="em">🎟️</span>优惠券管理</div>
+      <div class="mi" data-t="pay" data-title="支付设置"><span class="em">💳</span>支付设置</div>
+      <div class="mi" data-t="copy" data-title="文案与图片"><span class="em">✍️</span>文案与图片</div>
+    </nav>
+    <div class="side-foot">
+      <div class="mode"><i></i><span id="footMode">…</span></div>
+      <div>版本 v1.0 ｜ 微信支付 v3</div>
+      <div id="footStore">数据源加载中</div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <div class="top">
+      <h2 id="ptitle">数据看板</h2><span class="crumb">首页 / <span id="pcrumb">数据看板</span></span>
+      <div class="right">
+        <span class="bell">🔔</span>
+        <span id="today">—</span>
+        <span class="who"><span class="av">李</span>李老板 · 店主</span>
+      </div>
+    </div>
+
+    <!-- ===== 数据看板 ===== -->
+    <section class="sec on" id="sec-dash">
+      <div class="mgrid" id="metrics"></div>
+      <div class="row a">
+        <div class="cardw">
+          <div class="ct">近 7 日 GMV 趋势<span class="sub">单位：元</span></div>
+          <div class="legend"><span>成交金额</span></div>
+          <div id="trendChart"></div>
+        </div>
+        <div class="cardw">
+          <div class="ct">类目销售占比<span class="sub">近 7 日</span></div>
+          <div id="shareBox"></div>
+        </div>
+      </div>
+      <div class="row b">
+        <div class="cardw">
+          <div class="ct">热销商品 TOP 5<span class="sub">按近 7 日销量</span></div>
+          <table class="tbl"><thead><tr><th style="width:52px">排名</th><th>商品</th><th>分类</th><th>销量</th><th>销售额</th></tr></thead>
+          <tbody id="topBody"></tbody></table>
+        </div>
+        <div class="cardw">
+          <div class="ct">待处理事项</div>
+          <div id="todoBox"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 商品管理 ===== -->
+    <section class="sec" id="sec-goods">
+      <div class="cardw">
+        <div class="ct">商品列表<span class="sub" id="goodsSub">—</span></div>
+        <div class="toolbar">
+          <input class="inp" style="width:240px" id="gKw" placeholder="🔍 按商品名称 / SKU 搜索">
+          <select class="inp" id="gCat"><option value="">全部分类</option></select>
+          <select class="inp" id="gSt"><option value="">全部状态</option><option value="on">在售</option><option value="off">已下架</option></select>
+          <button class="btn gh" id="btnGQuery">查询</button>
+          <button class="btn gh" id="btnGReset">重置</button>
+          <span class="space"></span>
+          <button class="btn pri" id="btnNewGoods">＋ 新建商品</button>
+        </div>
+        <table class="tbl">
+          <thead><tr><th style="width:34px"><input type="checkbox" id="gCheckAll"></th><th>商品</th><th>分类</th><th>售价</th><th>库存</th><th>销量</th><th>状态</th><th style="width:150px">操作</th></tr></thead>
+          <tbody id="goodsBody"></tbody>
+        </table>
+        <div class="pager" id="goodsPager">—</div>
+      </div>
+    </section>
+
+    <!-- ===== 新建 / 编辑商品 ===== -->
+    <section class="sec" id="sec-new">
+      <div class="form-card">
+        <h3 id="formTitle">基本信息</h3><div class="desc">带 * 为必填；商品名称将用于小程序端名称搜索</div>
+        <div class="fgrid">
+          <div class="fld full"><label>商品名称 <b>*</b></label><input class="inp" id="fName" placeholder="如：博世 13mm 电锤冲击钻"></div>
+          <div class="fld"><label>商品分类 <b>*</b></label><select class="inp" id="fCat"></select></div>
+          <div class="fld"><label>商品编码 / SKU</label><input class="inp" id="fSku" placeholder="留空自动生成"></div>
+          <div class="fld"><label>销售价（元）<b>*</b></label><input class="inp" id="fPrice" type="number" step="0.01" placeholder="0.00"></div>
+          <div class="fld"><label>划线价（元）</label><input class="inp" id="fOld" type="number" step="0.01" placeholder="选填"></div>
+          <div class="fld"><label>库存 <b>*</b></label><input class="inp" id="fStock" type="number" placeholder="0"></div>
+          <div class="fld"><label>销量（可预置）</label><input class="inp" id="fSales" type="number" value="0"></div>
+          <div class="fld full"><label>商品标签（逗号分隔，用于列表角标）</label><input class="inp" id="fTags" placeholder="自营,包邮,48h发货"></div>
+        </div>
+      </div>
+
+      <div class="form-card">
+        <h3>商品图片 <b style="color:#E5484D;font-weight:400">*</b></h3>
+        <div class="desc">第一张为主图 · JPG/PNG ≤ 2MB，建议 800×800 · 保存至 data/uploads/</div>
+        <div class="uploader" id="upArea">
+          <label class="uadd"><span>＋</span>点击上传<input type="file" id="upFile" accept="image/*" multiple hidden></label>
+        </div>
+        <div class="hint" id="upHint">尚未上传图片</div>
+      </div>
+
+      <div class="form-card">
+        <h3>详细描述</h3>
+        <textarea id="fDesc" placeholder="支持多行文本，将展示在小程序商品详情"></textarea>
+      </div>
+
+      <div class="form-card">
+        <h3>销售设置</h3>
+        <div class="opt-row">
+          <div><div class="k">立即上架</div><div class="d">开启后商品在小程序端立即可购买</div></div>
+          <div class="r"><span class="state-on" id="fOnText">已开启</span><span class="sw on" id="fSwOn"></span></div>
+        </div>
+        <div class="opt-row">
+          <div><div class="k">首页推荐</div><div class="d">展示在小程序首页「热销推荐」楼层</div></div>
+          <div class="r"><span class="state-on" id="fRecText">已开启</span><span class="sw on" id="fSwRec"></span></div>
+        </div>
+      </div>
+
+      <div class="acts">
+        <button class="btn pri" style="height:42px;padding:0 34px" id="btnSave">保存并上架</button>
+        <button class="btn gh" style="height:42px;padding:0 26px" id="btnSave2">保存</button>
+        <button class="btn gh" style="height:42px;padding:0 26px" id="btnCancel">取消</button>
+      </div>
+    </section>
+
+    <!-- ===== 分类管理 ===== -->
+    <section class="sec" id="sec-cats">
+      <div class="cardw">
+        <div class="ct">商品分类<span class="sub">小程序端分类页按此顺序展示</span></div>
+        <div class="toolbar">
+          <input class="inp" style="width:220px" id="cKw" placeholder="🔍 搜索分类名称">
+          <span class="space"></span>
+          <button class="btn pri" id="btnNewCat">＋ 新增分类</button>
+        </div>
+        <table class="tbl">
+          <thead><tr><th style="width:60px">排序</th><th style="width:60px">图标</th><th>分类名称</th><th>分类标识</th><th>商品数</th><th>状态</th><th style="width:150px">操作</th></tr></thead>
+          <tbody id="catBody"></tbody>
+        </table>
+        <div class="pager" id="catPager">—</div>
+      </div>
+    </section>
+
+    <!-- ===== 订单管理 ===== -->
+    <section class="sec" id="sec-orders">
+      <div class="cardw">
+        <div class="ct">订单列表<span class="sub" id="ordSub">—</span></div>
+        <div class="tabs" id="ordTabs"></div>
+        <div class="toolbar">
+          <input class="inp" style="width:260px" id="oKw" placeholder="🔍 订单号 / 买家 / 手机号">
+          <button class="btn gh" id="btnOQuery">查询</button>
+          <button class="btn gh" id="btnOExport">导出 CSV</button>
+        </div>
+        <table class="tbl">
+          <thead><tr><th>订单号</th><th>商品</th><th>买家</th><th>金额</th><th>状态</th><th>下单时间</th><th style="width:150px">操作</th></tr></thead>
+          <tbody id="ordBody"></tbody>
+        </table>
+        <div class="pager" id="ordPager">—</div>
+      </div>
+    </section>
+
+    <!-- ===== 评价管理 ===== -->
+    <section class="sec" id="sec-reviews">
+      <div class="cardw">
+        <div class="ct">商品评价<span class="sub" id="rvSub">—</span></div>
+        <div class="toolbar">
+          <select class="inp" id="rvGoods" style="min-width:280px"><option value="">全部商品</option></select>
+          <button class="btn gh" id="btnRvQuery">筛选</button>
+          <button class="btn gh" id="btnRvReset">重置</button>
+          <span class="space"></span>
+          <span class="hint" style="margin:0">隐藏后小程序端不再展示该评价，统计仍保留</span>
+        </div>
+        <table class="tbl">
+          <thead><tr><th>商品 / 订单</th><th style="width:110px">买家</th><th style="width:104px">评分</th><th>评价内容</th><th style="width:132px">时间</th><th style="width:78px">状态</th><th style="width:130px">操作</th></tr></thead>
+          <tbody id="rvBody"></tbody>
+        </table>
+        <div class="pager" id="rvPager">—</div>
+      </div>
+    </section>
+
+    <!-- ===== 优惠券管理 ===== -->
+    <section class="sec" id="sec-coupons">
+      <div class="cardw">
+        <div class="ct">优惠券列表<span class="sub" id="cpSub">—</span></div>
+        <div class="toolbar">
+          <span class="space"></span>
+          <button class="btn pri" id="btnNewCoupon">＋ 新建优惠券</button>
+        </div>
+        <table class="tbl">
+          <thead><tr><th>标题</th><th style="width:86px">类型</th><th>使用规则</th><th style="width:146px">总量 / 已领 / 已用</th><th style="width:172px">有效期</th><th style="width:64px">状态</th><th style="width:110px">操作</th></tr></thead>
+          <tbody id="cpBody"></tbody>
+        </table>
+        <div class="hint" id="cpHint">关闭开关即下架该券：小程序领券列表不再展示，已领取的券仍按有效期可用。</div>
+      </div>
+
+      <div class="form-card hidden" id="cpFormWrap">
+        <h3 id="cpFormTitle">新建优惠券</h3>
+        <div class="desc">带 * 为必填；保存后小程序端领券列表立即（5 分钟内）生效</div>
+        <div class="fgrid">
+          <div class="fld full"><label>标题 <b>*</b></label><input class="inp" id="cpTitle" maxlength="40" placeholder="如：新客立减 5 元"></div>
+          <div class="fld full"><label>使用说明</label><input class="inp" id="cpDesc" maxlength="200" placeholder="如：全场通用，每位用户限领 1 张"></div>
+          <div class="fld"><label>类型 <b>*</b></label>
+            <select class="inp" id="cpType">
+              <option value="amount">满减券（amount）</option>
+              <option value="percent">折扣券（percent）</option>
+            </select>
+          </div>
+          <div class="fld"><label>使用门槛（元）</label><input class="inp" id="cpThreshold" type="number" min="0" step="0.01" placeholder="0 表示无门槛"></div>
+          <div class="fld" id="cpAmountWrap"><label>优惠金额（元）<b>*</b></label><input class="inp" id="cpAmount" type="number" min="0" step="0.01" placeholder="如 20"></div>
+          <div class="fld hidden" id="cpPercentWrap"><label>减免百分比（1-90）<b>*</b></label>
+            <input class="inp" id="cpPercent" type="number" min="1" max="90" step="1" placeholder="10 表示减免 10%">
+            <div class="hint" style="margin:0">优惠金额 = 商品小计 × 百分比 / 100</div>
+          </div>
+          <div class="fld"><label>发放总量</label><input class="inp" id="cpTotal" type="number" min="0" step="1" placeholder="0 表示不限量"></div>
+          <div class="fld"><label>开始时间 <b>*</b></label><input class="inp" id="cpStart" type="datetime-local" step="1"></div>
+          <div class="fld"><label>结束时间 <b>*</b></label><input class="inp" id="cpEnd" type="datetime-local" step="1"></div>
+        </div>
+        <div class="opt-row">
+          <div><div class="k">启用该券</div><div class="d">关闭后不在小程序端展示，等同编辑时把 on 置为 false</div></div>
+          <div class="r"><span class="state-on" id="cpOnText">已开启</span><span class="sw on" id="cpOn"></span></div>
+        </div>
+        <div class="acts">
+          <button class="btn pri" style="height:42px;padding:0 30px" id="btnCpSave">保存优惠券</button>
+          <button class="btn gh" style="height:42px;padding:0 24px" id="btnCpCancel">取消</button>
+          <span class="ping" id="cpFormPing"></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 支付设置 ===== -->
+    <section class="sec" id="sec-pay">
+      <div class="banner-i"><span class="ic">💡</span>
+        <div>当前默认开启 <b>MOCK_PAY</b>：小程序下单约 1.5 秒走模拟支付回调。配置真实商户参数（写入服务端 server/.env）并关闭模拟支付后，将调用微信支付 v3
+        <code>/v3/pay/transactions/jsapi</code> 真实下单，并对接支付回调验签。</div>
+      </div>
+      <div class="form-card">
+        <h3>微信支付 v3 · 商户配置</h3>
+        <div class="desc">密钥类参数仅保存在服务端环境变量，后台不回显明文</div>
+        <div class="opt-row" style="margin-top:8px">
+          <div><div class="k">模拟支付（MOCK_PAY）</div><div class="d">开启：模拟支付回调；关闭：走真实微信支付</div></div>
+          <div class="r"><span class="state-on" id="mockText">已开启</span><span class="sw on" id="mockSw"></span></div>
+        </div>
+        <dl class="kv">
+          <dt>小程序 AppID</dt><dd><input class="kvInp" id="payAppid" placeholder="wx************ （真实 AppID）" readonly></dd>
+          <dt>商户号 mchid</dt><dd><input class="kvInp" id="payMch" placeholder="16********** （微信支付商户号）" readonly></dd>
+          <dt>证书序列号 serial_no</dt><dd><input class="kvInp" id="paySerial" placeholder="5157F09E**********" readonly></dd>
+          <dt>APIv3 密钥</dt><dd><input class="kvInp" id="payKey" type="password" value="mock-apiv3-key-0000000000000000" readonly></dd>
+          <dt>回调地址 notify_url</dt><dd><input class="kvInp" id="payNotify" value="https://your-domain.example.com/api/pay/notify" readonly></dd>
+        </dl>
+        <div class="acts">
+          <button class="btn pri" style="height:42px;padding:0 30px" id="btnPaySave">保存配置</button>
+          <button class="btn bl" style="height:42px;padding:0 24px" id="btnPing">连接测试</button>
+          <span class="ping" id="pingResult"></span>
+        </div>
+      </div>
+      <div class="form-card">
+        <h3>支付安全说明</h3>
+        <div class="desc" style="line-height:2">
+          1. 私钥与 APIv3 密钥绝不下发到小程序端，仅服务端签名使用；<br>
+          2. 回调通知必须验签（Wechatpay-Signature）并校验金额与商户号；<br>
+          3. 幂等处理：同一 out_trade_no 重复通知只允许完成一次状态流转；<br>
+          4. 服务端为纯 Node 内置模块实现，零第三方依赖。
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 文案与图片 ===== -->
+    <section class="sec" id="sec-copy">
+      <div class="banner-i"><span class="ic">✍️</span>
+        <div>这里集中管理小程序端的<b>全部文字与图片</b>：品牌名与 Logo、首页横幅、商品详情标签、购物车/结算/订单提示语、按钮文字、空态文案、客服电话等。
+        保存后小程序端下次进入（或 5 分钟内缓存过期）自动生效。图片请用「上传图片」（≤ 2MB，PNG/JPG/GIF/WebP）或 HTTPS 地址；留空表示不显示该图片。</div>
+      </div>
+      <div class="form-card">
+        <h3>文案与图片配置<span class="sub" id="copySub">加载中…</span></h3>
+        <div class="desc" id="copyState">—</div>
+        <div id="copyForm"></div>
+        <div class="acts">
+          <button class="btn pri" style="height:42px;padding:0 30px" id="btnCopySave">保存配置</button>
+          <button class="btn gh" style="height:42px;padding:0 24px" id="btnCopyReload">放弃修改</button>
+          <button class="btn bl" style="height:42px;padding:0 24px" id="btnCopyReset">恢复默认</button>
+          <span class="ping" id="copyPing"></span>
+        </div>
+      </div>
+    </section>
+    </section>
+
+  </div>
+</div>
+</div>
+
+<div id="toast"></div>
+<div id="modal" class="modal hidden">
+  <div class="modal-box">
+    <div class="modal-t" id="mTitle">标题</div>
+    <div class="modal-c" id="mBody">内容</div>
+    <div class="modal-i" id="mInputWrap"><input id="mInput" class="inp" style="width:100%"></div>
+    <div class="modal-a">
+      <button class="btn gh" id="mCancel">取消</button>
+      <button class="btn pri" id="mOk">确定</button>
+    </div>
+  </div>
+</div>
+
+<script src="assets/admin.js"></script>
+</body>
+</html>
+

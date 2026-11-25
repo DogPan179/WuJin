@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>五金商城 · 小程序 UI 高保真原型</title>
+<style>
+:root{
+  --brand:#FF7A1A; --brand-d:#E86A05; --brand-l:#FF9A3D;
+  --blue:#2F6FED; --green:#16A34A; --red:#E5484D; --yellow:#F5A524;
+  --t1:#1A1D21; --t2:#5A616B; --t3:#9AA1AC;
+  --line:#EDEFF2; --bg:#F5F6F8; --white:#fff;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-font-smoothing:antialiased}
+body{background:#E9EBEF;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--t1)}
+.page-head{background:linear-gradient(135deg,#23272E 0%,#2E333B 100%);color:#fff;padding:36px 48px 30px}
+.page-head h1{font-size:28px;font-weight:700;letter-spacing:.5px}
+.page-head p{color:#AEB4BD;margin-top:8px;font-size:14px}
+.legend{display:flex;gap:18px;margin-top:18px;flex-wrap:wrap}
+.sw{display:flex;align-items:center;gap:7px;font-size:12px;color:#C9CED6}
+.sw i{width:16px;height:16px;border-radius:4px;display:block}
+.gallery{display:flex;flex-wrap:wrap;gap:44px 36px;padding:44px 48px 70px;justify-content:center}
+.phone-wrap{width:375px}
+.phone-label{font-size:13px;color:#6B7280;margin-bottom:10px;letter-spacing:.5px;font-weight:600}
+.phone-label b{color:var(--brand-d);margin-right:6px}
+.phone{width:375px;background:var(--bg);border:9px solid #17191D;border-radius:46px;overflow:hidden;box-shadow:0 18px 40px rgba(15,20,30,.25);position:relative}
+.screen{height:760px;display:flex;flex-direction:column;overflow:hidden;position:relative}
+.status{height:40px;background:#FF9A3D;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 22px;font-size:13px;font-weight:600;flex:none}
+.status.dark{background:transparent;color:#1A1D21;position:absolute;top:0;left:0;right:0;z-index:9}
+.status .r{display:flex;gap:5px;align-items:center;font-size:11px}
+.nav{height:44px;flex:none;display:flex;align-items:center;justify-content:center;position:relative;font-size:17px;font-weight:600;background:#fff}
+.nav.on-brand{background:transparent;color:#fff}
+.nav .back{position:absolute;left:14px;font-size:20px;font-weight:400}
+.nav .act{position:absolute;right:16px;font-size:13px;font-weight:400;color:var(--t2)}
+.content{flex:1;overflow:hidden}
+.tabbar{height:58px;flex:none;background:#fff;border-top:1px solid var(--line);display:flex;padding-bottom:6px}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:10px;color:var(--t3)}
+.tab .ic{font-size:20px;line-height:1}
+.tab.active{color:var(--brand);font-weight:600}
+.tab .dot{position:absolute}
+/* ---- shared ---- */
+.brand-head{background:linear-gradient(135deg,var(--brand-l) 0%,var(--brand) 55%,var(--brand-d) 100%);padding:6px 16px 18px}
+.searchbar{height:40px;background:#fff;border-radius:20px;display:flex;align-items:center;padding:0 14px;gap:8px;color:var(--t3);font-size:14px}
+.searchbar .ic{color:var(--t2);font-size:15px}
+.searchbar input{border:0;outline:0;flex:1;font-size:14px;color:var(--t1);background:transparent}
+.brand-title{display:flex;align-items:center;gap:8px;color:#fff;font-size:18px;font-weight:700;padding:4px 2px 12px}
+.brand-title .logo{width:26px;height:26px;background:#fff;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px}
+.brand-title .mini{margin-left:auto;font-size:11px;background:rgba(255,255,255,.22);border-radius:10px;padding:3px 9px;font-weight:500}
+.banner{margin:12px 16px 0;background:linear-gradient(100deg,#2B2F36 0%,#3A4049 70%,#4A3416 100%);border-radius:14px;padding:14px 16px;color:#fff;display:flex;align-items:center;position:relative;overflow:hidden}
+.banner .em{font-size:40px;margin-right:14px}
+.banner h3{font-size:16px;font-weight:700}
+.banner p{font-size:11px;color:#E8D9C0;margin-top:4px}
+.banner .cta{margin-left:auto;background:linear-gradient(135deg,var(--brand-l),var(--brand-d));font-size:11px;padding:6px 12px;border-radius:14px;font-weight:600;white-space:nowrap}
+.grid8{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 6px;background:#fff;margin:12px 16px 0;border-radius:14px;padding:16px 8px}
+.g8{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:11px;color:var(--t1)}
+.g8 .em{width:44px;height:44px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:22px;background:#FFF1E6}
+.floor{display:flex;align-items:center;justify-content:space-between;margin:16px 16px 10px}
+.floor h3{font-size:17px;font-weight:700;position:relative;padding-left:10px}
+.floor h3::before{content:"";position:absolute;left:0;top:3px;bottom:3px;width:4px;border-radius:2px;background:var(--brand)}
+.floor .more{font-size:12px;color:var(--t3)}
+.goods-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 16px}
+.card{background:#fff;border-radius:14px;overflow:hidden}
+.card .thumb{height:130px;display:flex;align-items:center;justify-content:center;font-size:52px;position:relative}
+.card .thumb .promo{position:absolute;top:8px;left:8px;background:var(--red);color:#fff;font-size:10px;padding:2px 7px;border-radius:8px}
+.card .info{padding:9px 10px 12px}
+.card .nm{font-size:13px;line-height:1.4;height:36px;overflow:hidden;font-weight:500}
+.card .tags{display:flex;gap:5px;margin-top:6px}
+.tag-o{font-size:10px;color:var(--brand-d);border:1px solid #FFD9BC;border-radius:4px;padding:1px 5px;background:#FFF6EF}
+.tag-b{font-size:10px;color:var(--blue);border:1px solid #CFDDFC;border-radius:4px;padding:1px 5px;background:#F1F5FF}
+.card .pr{display:flex;align-items:flex-end;margin-top:8px}
+.price{color:var(--brand-d);font-weight:700}
+.price small{font-size:11px}
+.price b{font-size:19px}
+.price .old{color:var(--t3);font-size:11px;text-decoration:line-through;margin-left:6px;font-weight:400}
+.addbtn{margin-left:auto;width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,var(--brand-l),var(--brand-d));color:#fff;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:700}
+/* category page */
+.cat-body{display:flex;height:100%;background:#fff}
+.cat-left{width:92px;background:#F5F6F8;overflow:hidden}
+.cat-i{height:50px;display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--t2);position:relative}
+.cat-i.on{background:#fff;color:var(--brand-d);font-weight:700;font-size:14px}
+.cat-i.on::before{content:"";position:absolute;left:0;top:13px;bottom:13px;width:4px;background:var(--brand);border-radius:0 2px 2px 0}
+.cat-right{flex:1;padding:12px;overflow:hidden}
+.cat-banner{background:linear-gradient(100deg,#FFE7D2,#FFD1AC);border-radius:10px;padding:10px 14px;font-size:13px;font-weight:700;color:#8A4304;display:flex;justify-content:space-between;align-items:center}
+.cat-banner .em{font-size:24px}
+.chips{display:flex;gap:8px;margin:12px 0;flex-wrap:wrap}
+.chip{font-size:12px;background:#F5F6F8;border-radius:14px;padding:5px 12px;color:var(--t2)}
+.chip.on{background:#FFF0E4;color:var(--brand-d);font-weight:600}
+.sub-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 8px}
+.sub{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:11px}
+.sub .em{width:64px;height:64px;border-radius:12px;background:#F7F8FA;display:flex;align-items:center;justify-content:center;font-size:30px}
+/* search */
+.search-top{display:flex;gap:10px;align-items:center;padding:8px 14px 12px;background:#fff}
+.search-top .searchbar{background:#F2F3F5;flex:1}
+.search-top .btn-s{color:var(--brand-d);font-size:14px;font-weight:600}
+.block{background:#fff;border-radius:14px;margin:12px 16px;padding:14px 16px}
+.block-t{display:flex;justify-content:space-between;align-items:center;font-size:14px;font-weight:600;margin-bottom:12px}
+.block-t .clr{color:var(--t3);font-size:12px;font-weight:400}
+.words{display:flex;flex-wrap:wrap;gap:8px}
+.word{font-size:12px;background:#F5F6F8;color:var(--t2);padding:6px 12px;border-radius:15px}
+.word.hot{color:var(--red);background:#FDF0F0}
+.hot-list{display:flex;flex-direction:column;gap:11px}
+.hot-i{display:flex;align-items:center;font-size:13px;color:var(--t2)}
+.hot-i i{width:18px;font-style:normal;font-weight:700;color:var(--t3);font-size:14px}
+.hot-i:nth-child(1) i,.hot-i:nth-child(2) i,.hot-i:nth-child(3) i{color:var(--brand-d)}
+.res-row{display:flex;gap:12px;background:#fff;border-radius:14px;padding:12px;margin:0 16px 10px}
+.res-row .th{width:96px;height:96px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:42px;flex:none}
+.res-row .bd{flex:1;display:flex;flex-direction:column;min-width:0}
+.res-row .nm{font-size:14px;font-weight:600;line-height:1.4}
+.res-row .sub{font-size:11px;color:var(--t3);margin-top:4px}
+.res-row .tags{display:flex;gap:5px;margin-top:7px}
+.res-row .bot{display:flex;align-items:flex-end;margin-top:auto;padding-top:8px}
+.res-count{font-size:12px;color:var(--t3);margin:12px 16px 8px}
+/* detail */
+.hero{height:290px;background:linear-gradient(160deg,#FFE9D6 0%,#FFD7B0 100%);display:flex;align-items:center;justify-content:center;font-size:120px;position:relative}
+.hero .cap{position:absolute;top:44px;left:0;right:0;text-align:center;font-size:12px;color:#9A5B18;letter-spacing:6px;font-weight:600}
+.hero .dots{position:absolute;bottom:14px;left:0;right:0;display:flex;justify-content:center;gap:6px}
+.hero .dots i{width:6px;height:6px;border-radius:50%;background:rgba(0,0,0,.18)}
+.hero .dots i:first-child{width:16px;border-radius:3px;background:#fff}
+.price-bar{background:#fff;display:flex;align-items:baseline;padding:14px 16px 10px;gap:10px}
+.price-bar .big{font-size:30px;font-weight:800;color:var(--brand-d)}
+.price-bar .big small{font-size:15px}
+.price-bar .old{color:var(--t3);text-decoration:line-through;font-size:13px}
+.price-bar .sold{margin-left:auto;font-size:12px;color:var(--t3)}
+.price-bar .pro{background:var(--red);color:#fff;font-size:10px;padding:2px 7px;border-radius:4px;align-self:center}
+.title-bar{background:#fff;padding:4px 16px 14px}
+.title-bar h2{font-size:17px;line-height:1.5;font-weight:700}
+.title-bar .tags{display:flex;gap:6px;margin-top:9px;flex-wrap:wrap}
+.cell{background:#fff;display:flex;padding:13px 16px;font-size:13px;border-top:1px solid var(--line);align-items:center;gap:10px}
+.cell .k{color:var(--t3);flex:none}
+.cell .v{flex:1;color:var(--t1)}
+.cell .v.dim{color:var(--t3)}
+.cell .arr{color:var(--t3);font-size:14px}
+.sel-spec{padding:0 16px 14px;background:#fff}
+.spec-pill{display:inline-block;font-size:11px;background:#F5F6F8;border-radius:6px;padding:4px 9px;color:var(--t2);margin:0 6px 6px 0}
+.svc{background:#fff;padding:2px 16px 14px;display:flex;gap:14px;font-size:11px;color:var(--t2);border-top:1px solid var(--line);padding-top:12px}
+.svc span::before{content:"✓";color:var(--green);margin-right:4px;font-weight:700}
+.detail-strip{margin-top:10px;background:#fff;padding:16px;text-align:center}
+.detail-strip .t{font-size:13px;color:var(--t3);letter-spacing:2px}
+.detail-strip .ph{margin-top:12px;height:150px;border-radius:10px;background:repeating-linear-gradient(45deg,#F7F8FA 0 12px,#F1F3F6 12px 24px);display:flex;align-items:center;justify-content:center;color:#C4C9D1;font-size:13px}
+.action-bar{height:64px;flex:none;background:#fff;border-top:1px solid var(--line);display:flex;align-items:center;padding:0 12px;gap:10px}
+.action-bar .ico{width:48px;text-align:center;font-size:10px;color:var(--t2);line-height:1.5}
+.action-bar .ico span{display:block;font-size:19px}
+.btn{border-radius:22px;font-size:14px;font-weight:600;padding:11px 0;text-align:center;flex:1;border:0}
+.btn.ghost-o{background:#FFF3EA;color:var(--brand-d);border:1px solid #FFD9BC}
+.btn.solid{background:linear-gradient(135deg,var(--brand-l),var(--brand-d));color:#fff}
+.btn.dark{background:#2B2F36;color:#fff}
+/* cart */
+.store-row{display:flex;align-items:center;gap:9px;background:#fff;padding:13px 16px;font-size:14px;font-weight:600}
+.store-row .em{font-size:16px}
+.store-row .arr{margin-left:auto;color:var(--t3);font-weight:400;font-size:12px}
+.cart-item{display:flex;gap:11px;background:#fff;padding:6px 16px 14px;align-items:center}
+.ck{width:20px;height:20px;border-radius:50%;border:1.5px solid #C9CED6;flex:none;display:flex;align-items:center;justify-content:center;font-size:12px;color:#fff}
+.ck.on{background:var(--brand);border-color:var(--brand)}
+.cart-item .th{width:80px;height:80px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:36px;flex:none}
+.cart-item .bd{flex:1;min-width:0}
+.cart-item .nm{font-size:13px;font-weight:500;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cart-item .sp{display:inline-block;font-size:10px;color:var(--t3);background:#F5F6F8;border-radius:4px;padding:2px 7px;margin-top:5px}
+.cart-item .row2{display:flex;align-items:center;margin-top:8px}
+.step{margin-left:auto;display:flex;align-items:center;border:1px solid var(--line);border-radius:14px;overflow:hidden;font-size:13px}
+.step b{width:26px;text-align:center;color:var(--t3);font-weight:400}
+.step i{width:28px;text-align:center;font-style:normal;background:#F7F8FA;color:var(--t1)}
+.cart-sum{display:flex;align-items:center;background:#fff;padding:13px 16px;margin-top:10px;font-size:13px}
+.cart-sum .all{display:flex;align-items:center;gap:7px;color:var(--t2)}
+.cart-sum .tot{margin-left:auto}
+.cart-sum .tot b{color:var(--brand-d);font-size:18px}
+.cart-sum .go{margin-left:14px;background:linear-gradient(135deg,var(--brand-l),var(--brand-d));color:#fff;font-size:14px;font-weight:600;padding:10px 22px;border-radius:22px}
+.notice{display:flex;align-items:center;gap:8px;justify-content:center;font-size:12px;color:var(--t3);padding:14px}
+.notice b{color:var(--brand-d)}
+/* checkout */
+.addr{background:#fff;margin:12px 16px;border-radius:14px;padding:15px 16px;display:flex;gap:12px;align-items:center;position:relative}
+.addr .pin{font-size:22px}
+.addr .bd{flex:1}
+.addr .p1{font-size:15px;font-weight:700}
+.addr .p1 span{color:var(--t2);font-weight:400;font-size:13px;margin-left:12px}
+.addr .p2{font-size:12px;color:var(--t2);margin-top:5px;line-height:1.5}
+.addr .arr{color:var(--t3)}
+.addr .def{position:absolute;right:16px;top:12px;font-size:10px;color:var(--brand-d);background:#FFF0E4;padding:1px 6px;border-radius:4px}
+.co-items{background:#fff;margin:0 16px;border-radius:14px;padding:6px 16px}
+.co-row{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);align-items:center}
+.co-row:last-child{border-bottom:0}
+.co-row .th{width:64px;height:64px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:30px;background:#F7F8FA}
+.co-row .bd{flex:1;min-width:0}
+.co-row .nm{font-size:13px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.co-row .sp{font-size:11px;color:var(--t3);margin-top:4px}
+.co-row .pr{text-align:right;font-size:13px}
+.co-row .pr .q{display:block;color:var(--t3);font-size:11px;margin-top:4px}
+.co-cell{background:#fff;margin:12px 16px 0;border-radius:14px;padding:14px 16px;display:flex;font-size:13px;align-items:center}
+.co-cell .k{color:var(--t2)}
+.co-cell .v{margin-left:auto;color:var(--t1)}
+.co-cell .v.free{color:var(--green)}
+.pay-way{background:#fff;margin:12px 16px;border-radius:14px;padding:6px 16px}
+.pay-i{display:flex;align-items:center;gap:11px;padding:14px 0;font-size:14px}
+.pay-i .wx{width:30px;height:30px;border-radius:8px;background:#09BB07;color:#fff;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700}
+.pay-i .rd{margin-left:auto;width:20px;height:20px;border-radius:50%;background:var(--green);color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px}
+.submit-bar{height:64px;flex:none;background:#fff;border-top:1px solid var(--line);display:flex;align-items:center;padding:0 16px;gap:14px}
+.submit-bar .tot{font-size:12px;color:var(--t2)}
+.submit-bar .tot b{font-size:22px;color:var(--brand-d)}
+.submit-bar .btn{flex:none;padding:13px 34px}
+/* address edit */
+.form{background:#fff;border-radius:14px;margin:12px 16px;padding:0 16px}
+.f-row{display:flex;align-items:center;padding:15px 0;border-bottom:1px solid var(--line);gap:14px;font-size:14px}
+.f-row:last-child{border-bottom:0}
+.f-row .k{width:76px;color:var(--t2)}
+.f-row .v{flex:1;color:var(--t1)}
+.f-row .v.ph{color:#C4C9D1}
+.f-row .req{color:var(--red)}
+.f-row .arr{color:var(--t3);font-size:13px}
+.switch{margin-left:auto;width:44px;height:25px;border-radius:13px;background:var(--brand);position:relative}
+.switch::after{content:"";position:absolute;right:2px;top:2px;width:21px;height:21px;border-radius:50%;background:#fff}
+.save-btn{margin:22px 16px;background:linear-gradient(135deg,var(--brand-l),var(--brand-d));color:#fff;text-align:center;padding:14px;border-radius:26px;font-size:16px;font-weight:600}
+/* orders */
+.otabs{display:flex;background:#fff;padding:0 6px;border-bottom:1px solid var(--line)}
+.otab{flex:1;text-align:center;font-size:14px;padding:13px 0;color:var(--t2);position:relative}
+.otab.on{color:var(--brand-d);font-weight:700}
+.otab.on::after{content:"";position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:28px;height:3px;border-radius:2px;background:var(--brand)}
+.order{background:#fff;border-radius:14px;margin:12px 16px;padding:13px 15px}
+.order .oh{display:flex;align-items:center;font-size:13px;font-weight:600}
+.order .oh .st{margin-left:auto;font-size:12px;color:var(--yellow);font-weight:600}
+.order .oh .st.g{color:var(--green)}
+.order .oh .st.b{color:var(--blue)}
+.order .oi{display:flex;gap:11px;margin-top:11px;align-items:center}
+.order .oi .th{width:64px;height:64px;border-radius:8px;background:#F7F8FA;display:flex;align-items:center;justify-content:center;font-size:28px}
+.order .oi .bd{flex:1;min-width:0}
+.order .oi .nm{font-size:13px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.order .oi .sp{font-size:11px;color:var(--t3);margin-top:4px}
+.order .oi .pr{text-align:right;font-size:13px}
+.order .oi .pr span{display:block;font-size:11px;color:var(--t3);margin-top:4px}
+.order .of{display:flex;justify-content:flex-end;gap:10px;margin-top:12px;padding-top:11px;border-top:1px dashed var(--line)}
+.obtn{font-size:12px;padding:7px 16px;border-radius:17px;border:1px solid var(--line);color:var(--t2);background:#fff}
+.obtn.pri{border-color:#FFD9BC;color:var(--brand-d);background:#FFF6EF;font-weight:600}
+.obtn.dark{background:#2B2F36;color:#fff;border-color:#2B2F36}
+/* result */
+.res-ok{text-align:center;background:#fff;border-radius:14px;margin:16px;padding:30px 20px 26px}
+.res-ok .circle{width:74px;height:74px;border-radius:50%;background:var(--green);color:#fff;font-size:38px;display:flex;align-items:center;justify-content:center;margin:0 auto 16px;box-shadow:0 10px 24px rgba(22,163,74,.35)}
+.res-ok h2{font-size:20px}
+.res-ok .amt{font-size:30px;font-weight:800;margin-top:8px}
+.res-ok .amt small{font-size:16px}
+.res-ok .meta{font-size:12px;color:var(--t3);margin-top:10px;line-height:1.8}
+.res-addr{background:#fff;border-radius:14px;margin:0 16px;padding:14px 16px;font-size:13px;line-height:1.8}
+.res-addr .t{font-size:13px;font-weight:600;margin-bottom:4px}
+.res-addr .d{color:var(--t2);font-size:12px}
+.res-btns{display:flex;gap:12px;margin:22px 16px}
+/* mine */
+.mine-head{background:linear-gradient(135deg,var(--brand-l),var(--brand-d));padding:26px 20px 46px;color:#fff;display:flex;align-items:center;gap:14px}
+.mine-head .av{width:58px;height:58px;border-radius:50%;background:rgba(255,255,255,.25);display:flex;align-items:center;justify-content:center;font-size:30px;border:2px solid rgba(255,255,255,.6)}
+.mine-head .p1{font-size:18px;font-weight:700}
+.mine-head .p2{font-size:12px;opacity:.85;margin-top:4px}
+.mine-head .gear{margin-left:auto;font-size:20px;opacity:.9}
+.mine-card{background:#fff;border-radius:14px;margin:-30px 16px 0;position:relative;padding:15px 16px}
+.mine-card .t{display:flex;font-size:14px;font-weight:700}
+.mine-card .t .more{margin-left:auto;font-size:11px;color:var(--t3);font-weight:400}
+.ords{display:flex;margin-top:15px}
+.ord-i{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:11px;color:var(--t2);position:relative}
+.ord-i .em{font-size:22px}
+.ord-i .bdg{position:absolute;top:-6px;right:22px;background:var(--red);color:#fff;font-size:9px;min-width:15px;height:15px;border-radius:8px;display:flex;align-items:center;justify-content:center;padding:0 4px}
+.menu-card{background:#fff;border-radius:14px;margin:12px 16px;padding:0 16px}
+.menu-i{display:flex;align-items:center;gap:12px;padding:15px 0;font-size:14px;border-bottom:1px solid var(--line)}
+.menu-i:last-child{border-bottom:0}
+.menu-i .em{font-size:17px}
+.menu-i .arr{margin-left:auto;color:var(--t3)}
+.menu-i .tagm{margin-left:auto;font-size:10px;color:var(--brand-d);background:#FFF0E4;padding:2px 8px;border-radius:9px}
+.ver{text-align:center;font-size:11px;color:var(--t3);padding:16px 0}
+</style>
+</head>
+<body>
+
+<header class="page-head">
+  <h1>五金商城 · 微信小程序 UI 高保真原型</h1>
+  <p>设计规范：docs/design/SPEC.md ｜ 演示版 v1.0 ｜ 10 个页面 · 750rpx 设计基准（原型按 375px 展示）</p>
+  <div class="legend">
+    <span class="sw"><i style="background:#FF7A1A"></i>主色·工程橙 #FF7A1A</span>
+    <span class="sw"><i style="background:#E86A05"></i>主色深 #E86A05</span>
+    <span class="sw"><i style="background:#2F6FED"></i>钢蓝 #2F6FED</span>
+    <span class="sw"><i style="background:#16A34A"></i>成功绿 #16A34A</span>
+    <span class="sw"><i style="background:#E5484D"></i>警示红 #E5484D</span>
+    <span class="sw"><i style="background:#1A1D21"></i>文字主 #1A1D21</span>
+    <span class="sw"><i style="background:#F5F6F8;border:1px solid #ccc"></i>页面底 #F5F6F8</span>
+  </div>
+</header>
+
+<main class="gallery">
+
+  <!-- 01 首页 -->
+  <section class="phone-wrap">
+    <div class="phone-label"><b>01</b>首页 · pages/index</div>
+    <div class="phone"><div class="screen">
+      <div class="status"><span>9:41</span><span class="r">●●● ⚡ 🔋</span></div>
+      <div class="content">
+        <div class="brand-head">
+          <div class="brand-title"><span class="logo">🔧</span>五金商城<span class="mini">正品自营</span></div>
+          <div class="searchbar"><span class="ic">🔍</span>搜索：冲击钻 / 膨胀螺丝…</div>
+        </div>
+        <div class="banner">
+          <span class="em">🧰</span>
+          <div><h3>满 99 包邮 · 新客立减 10</h3><p>工具以旧换新 · 当日 17 点前下单当日发</p></div>
+          <span class="cta">立即抢购</span>
+        </div>
+        <div class="grid8">
+          <div class="g8"><span class="em" style="background:#FFF1E6">⚡</span>电动工具</div>
+          <div class="g8"><span class="em" style="background:#EAF3FF">🪛</span>手动工具</div>
+          <div class="g8"><span class="em" style="background:#EFFFED">🔩</span>五金配件</div>
+          <div class="g8"><span class="em" style="background:#FFF7E0">🚿</span>管阀水暖</div>
+          <div class="g8"><span class="em" style="background:#FFF0F0">💡</span>电气电工</div>
+          <div class="g8"><span class="em" style="background:#F0F0FF">🦺</span>劳保安防</div>
+          <div class="g8"><span class="em" style="background:#FDF4E7">🎨</span>油漆涂料</div>
+          <div class="g8"><span class="em" style="background:#EEF6FF">🧱</span>建材辅料</div>
+        </div>
+        <div class="floor"><h3>热销推荐</h3><span class="more">查看全部 ›</span></div>
+        <div class="goods-grid">
+          <div class="card">
+            <div class="thumb" style="background:linear-gradient(160deg,#E8F1FF,#CFE0FF)">🪛<span class="promo">限时</span></div>
+            <div class="info"><div class="nm">博世 13mm 电锤冲击钻 三功能 GSB600RE</div>
+              <div class="tags"><span class="tag-o">自营</span><span class="tag-b">包邮</span></div>
+              <div class="pr"><span class="price"><small>¥</small><b>399.00</b></span><span class="old">¥459</span><span class="addbtn">＋</span></div></div>
+          </div>
+          <div class="card">
+            <div class="thumb" style="background:linear-gradient(160deg,#FFF3E0,#FFE3C4)">🔩</div>
+            <div class="info"><div class="nm">304 不锈钢膨胀螺丝 M8×100（100 支装）</div>
+              <div class="tags"><span class="tag-o">热销</span><span class="tag-b">次日达</span></div>
+              <div class="pr"><span class="price"><small>¥</small><b>19.90</b></span><span class="old">¥25.9</span><span class="addbtn">＋</span></div></div>
+          </div>
+          <div class="card">
+            <div class="thumb" style="background:linear-gradient(160deg,#E9FBEE,#D2F5DC)">📏<span class="promo">爆款</span></div>
+            <div class="info"><div class="nm">10m 钢卷尺 自动锁止 防摔工程款</div>
+              <div class="tags"><span class="tag-o">自营</span></div>
+              <div class="pr"><span class="price"><small>¥</small><b>15.80</b></span><span class="old">¥19.9</span><span class="addbtn">＋</span></div></div>
+          </div>
+          <div class="card">
+            <div class="thumb" style="background:linear-gradient(160deg,#F3EFFF,#E4DBFF)">⚡</div>
+            <div class="info"><div class="nm">电工绝缘胶带 阻燃 PVC 5 卷装</div>
+              <div class="tags"><span class="tag-b">包邮</span></div>
+              <div class="pr"><span class="price"><small>¥</small><b>9.90</b></span><span class="old">¥12.8</span><span class="addbtn">＋</span></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="tabbar">
+        <div class="tab active"><span class="ic">🏠</span>首页</div>
+        <div class="tab"><span class="ic">▦</span>分类</div>
+        <div class="tab"><span class="ic">🛒</span>购物车</div>
+        <div class="tab"><span class="ic">👤</span>我的</div>
+      </div>
+    </div></div>
+  </section>
+
+  <!-- 02 分类 -->
+  <section class="phone-wrap">
+    <div class="phone-label"><b>02</b>分类 · pages/category</div>
+    <div class="phone"><div class="screen">
+      <div class="status"><span>9:41</span><span class="r">●●● ⚡ 🔋</span></div>
+      <div class="nav">商品分类<span class="act">🔍</span></div>
+      <div class="content">
+        <div class="cat-body">
+          <div class="cat-left">
+            <div class="cat-i on">电动工具</div>
+            <div class="cat-i">手动工具</div>
+            <div class="cat-i">五金配件</div>
+            <div class="cat-i">管阀水暖</div>
+            <div class="cat-i">电气电工</div>
+            <div class="cat-i">劳保安防</div>
+            <div class="cat-i">油漆涂料</div>
+            <div class="cat-i">建材辅料</div>
+            <div class="cat-i">气动工具</div>
+          </div>
+          <div class="cat-right">
+            <div class="cat-banner"><span>电动工具专场<br><span style="font-size:11px;font-weight:400">以旧换新 · 官方质保</span></span><span class="em">⚡</span></div>
+            <div class="chips"><span class="chip on">全部</span><span class="chip">电锤</span><span class="chip">电钻</span><span class="chip">角磨机</span><span class="chip">切割机</span><span class="chip">电镐</span></div>
+            <div class="sub-grid">
+              <div class="sub"><span class="em">🪛</span>冲击钻</div>
+              <div class="sub"><span class="em">⚙️</span>角磨机</div>
+              <div class="sub"><span class="em">🔨</span>电锤</div>
+              <div class="sub"><span class="em">🪚</span>电圆锯</div>
+              <div class="sub"><span class="em">🌀</span>电磨机</div>
+              <div class="sub"><span class="em">🪤</span>热风枪</div>
+            </div>
+            <div class="floor" style="margin:16px 0 10px"><h3 style="font-size:14px">热门商品</h3><span class="more">销量 ›</span></div>
+            <div class="res-row" style="margin:0 0 10px;padding:10px">
+              <div class="th" style="width:74px;height:74px;font-size:32px;background:#E8F1FF">🪛</div>
+              <div class="bd"><div class="nm" style="font-size:13px">威克士 20V 无刷电钻 WUX263</div>
+                <div class="tags"><span class="tag-o">自营</span></div>
+                <div class="bot"><span class="price"><small>¥</small><b>329.00</b></span><span class="old" style="color:#9AA1AC;font-size:11px;text-decoration:line-through;margin-left:6px">¥399</span></div></div>
+            </div>
+            <div class="res-row" style="margin:0;padding:10px">
+              <div class="th" style="width:74px;height:74px;font-size:32px;background:#FFF3E0">⚙️</div>
+              <div class="bd"><div class="nm" style="font-size:13px">东成 850W 角磨机 S1J-FF-850</div>
+                <div class="tags"><span class="tag-b">次日达</span></div>
+                <div class="bot"><span class="price"><small>¥</small><b>168.00</b></span></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="tabbar">
+        <div class="tab"><span class="ic">🏠</span>首页</div>
+        <div class="tab active"><span class="ic">▦</span>分类</div>
+        <div class="tab"><span class="ic">🛒</span>购物车</div>
+        <div class="tab"><span class="ic">👤</span>我的</div>
+      </div>
+    </div></div>
+  </section>
+
+  <!-- 03 搜索 -->
+  <section class="phone-wrap">
+    <div class="phone-label"><b>03</b>搜索 · pages/search</div>
+    <div class="phone"><div class="screen">
+      <div class="status dark"><span>9:41</span><span class="r">●●● ⚡ 🔋</span></div>
+      <div class="nav" style="padding-top:40px;height:84px;align-items:flex-end;padding-bottom:8px;background:#fff"><span class="back">‹</span>搜索</div>
+      <div class="content" style="background:#F5F6F8">
+        <div class="search-top">
+          <div class="searchbar"><span class="ic">🔍</span><input value="电锤" readonly></div>
+          <span class="btn-s">搜索</span>
+        </div>
+        <div class="block">
+          <div class="block-t">搜索历史<span class="clr">🗑 清空</span></div>
+          <div class="words"><span class="word">冲击钻</span><span class="word">膨胀螺丝</span><span class="word">PPR管件</span><span class="word">生料带</span></div>
+        </div>
+        <div class="block">
+          <div class="block-t">热门搜索</div>
+          <div class="hot-list">
+            <div class="hot-i"><i>1</i>博世电锤 <span style="margin-left:auto;font-size:11px;color:#9AA1AC">热</span></div>
+            <div class="hot-i"><i>2</i>304 不锈钢螺丝</div>
+            <div class="hot-i"><i>3</i>10m 卷尺</div>
+            <div class="hot-i"><i>4</i>绝缘胶带</div>
+            <div class="hot-i"><i>5</i>4分 PPR 球阀</div>
+          </div>
+        </div>
+        <div class="res-count">“电锤” 共找到 3 件相关商品</div>
+        <div class="res-row">
+          <div class="th" style="background:#E8F1FF">🔨</div>
+          <div class="bd"><div class="nm">博世 13mm 电锤冲击钻 两用三功能</div>
+            <div class="sub">已售 2.3万 ｜ 好评 99%</div>
+            <div class="tags"><span class="tag-o">自营</span><span class="tag-b">包邮</span></div>
+            <div class="bot"><span class="price"><small>¥</small><b>399.00</b></span><span class="old">¥459.00</span><span class="addbtn">＋</span></div></div>
+        </div>
+        <div class="res-row">
+          <div class="th" style="background:#FFF3E0">⚙️</div>
+          <div class="bd"><div class="nm">大有 5401 电锤 三功能轻型款</div>
+            <div class="sub">已售 8600 ｜ 好评 98%</div>
+            <div class="tags"><span class="tag-o">促销</span></div>
+            <div class="bot"><span class="price"><small>¥</small><b>459.00</b></span><span class="old">¥529.00</span><span class="addbtn">＋</span></div></div>
+        </div>
+      </div>
+    </div></div>
+  </section>
+
+  <!-- 04 商品详情 -->
+  <section class="phone-wrap">
+    <div class="phone-label"><b>04</b>商品详情 · pages/goods-detail</div>
+    <div class="phone"><div class="screen">
+      <div class="status dark"><span>9:41</span><span class="r">●●● ⚡ 🔋</span></div>
+      <div class="content">
+        <div class="hero"><span class="cap">B O S C H · 博 世</span>🪛
+          <div class="dots"><i></i><i></i><i></i><i></i></div>
+        </div>
+        <div class="price-bar">
+          <span class="big"><small>¥</small>399.00</span>
+          <span class="old">¥459.00</span>
+          <span class="pro">限时直降 60</span>
+          <span class="sold">已售 2.3万</span>
+        </div>
+        <div class="title-bar">
+          <h2>博世 13mm 电锤冲击钻 两用三功能 GSB 600RE 家用工业级</h2>
+          <div class="tags"><span class="tag-o">正品保障</span><span class="tag-b">顺丰包邮</span><span class="tag-o">48h 发货</span><span class="tag-b">7 天退换</span></div>
+        </div>
+        <div class="sel-spec">
+          <span class="spec-pill">已选：标配 ×1</span><span class="spec-pill">电锤+钻头套餐</span>
+        </div>
+        <div class="cell"><span class="k">送至</span><span class="v">广东省 深圳市 南山区 科技园南区</span><span class="arr">›</span></div>
+        <div class="cell"><span class="k">规格</span><span class="v dim">点击选择 套餐 / 钻头规格</span><span class="arr">›</span></div>
+        <div class="svc"><span>品牌授权</span><span>急速退款</span><span>全国联保</span></div>
+        <div class="detail-strip">
+          <div class="t">— 商品详情与参数 —</div>
+          <div class="ph">主图 4 张 ｜ 详情长图（演示占位）</div>
+        </div>
+      </div>
+      <div class="action-bar">
+        <div class="ico"><span>🛎️</span>客服</div>
+        <div class="ico"><span>⭐</span>收藏</div>
+        <button class="btn ghost-o">加入购物车</button>
+        <button class="btn solid">立即购买</button>
+      </div>
+    </div></div>
+  </section>
+
+  <!-- 05 购物车 -->
+  <section class="phone-wrap">
+    <div class="phone-label"><b>05</b>购物车 · pages/cart</div>
+    <div class="phone"><div class="screen">
+      <div class="status"><span>9:41</span><span class="r">●●● ⚡ 🔋</span></div>
+      <div class="nav" style="background:transparent;position:absolute;top:40px;left:0;right:0;color:#fff;z-index:5">购物车（3）<span class="act" style="color:#fff">管理</span></div>
+      <div class="content">
+        <div style="height:84px;background:linear-gradient(135deg,var(--brand-l),var(--brand-d))"></div>
+        <div class="store-row">🏪 五金优选自营店 <span class="arr">›</span></div>
+        <div class="cart-item">
+          <span class="ck on">✓</span>
+          <div class="th" style="background:#E8F1FF">🪛</div>
+          <div class="bd"><div class="nm">博世 13mm 电锤冲击钻 GSB600RE</div><span class="sp">标配 ×1</span>
+            <div class="row2"><span class="price"><small>¥</small><b>399.00</b></span><span class="step"><b>－</b><i>1</i><b>＋</b></span></div></div>
+        </div>
+        <div class="cart-item">
+          <span class="ck on">✓</span>
+          <div class="th" style="background:#FFF3E0">🔩</div>
+          <div class="bd"><div class="nm">304 不锈钢膨胀螺丝 M8×100</div><span class="sp">100 支装 ×2</span>
+            <div class="row2"><span class="price"><small>¥</small><b>19.90</b></span><span class="step"><b>－</b><i>2</i><b>＋</b></span></div></div>
+        </div>
+        <div class="cart-item">
+          <span class="ck"></span>
+          <div class="th" style="background:#E9FBEE">📏</div>
+          <div class="bd"><div class="nm">10m 钢卷尺 自动锁止工程款</div><span class="sp">黄色 ×1</span>
+            <div class="row2"><span class="price"><small>¥</small><b>15.80</b></span><span class="step"><b>－</b><i>1</i><b>＋</b></span></div></div>
+        </div>
+        <div class="notice">🚚 满 99 元包邮，当前已满足 <b>·</b> 预计 48 小时内发货</div>
+        <div class="cart-sum">
+          <span class="all"><span class="ck on">✓</span>全选</span>
+          <span class="tot">合计：<b>¥438.80</b></span>
+          <span class="go">去结算(2)</span>
+        </div>
+      </div>
+      <div class="tabbar">
+        <div class="tab"><span class="ic">🏠</span>首页</div>
+        <div class="tab"><span class="ic">▦</span>分类</div>
+        <div class="tab active"><span class="ic">🛒</span>购物车</div>
+        <div class="tab"><span class="ic">👤</span>我的</div>
+      </div>
+    </div></div>
+  </section>
+
+  <!-- 06 结算 -->
+  <section class="phone-wrap">
+    <div class="phone-label"><b>06</b>结算下单 · pages/checkout</div>
+    <div class="phone"><div class="screen">
+      <div class="status"><span>9:41</span><span class="r">●●● ⚡ 🔋</span></div>
+      <div class="nav" style="background:transparent;position:absolute;top:40px;left:0;right:0;color:#fff;z-index:5"><span class="back" style="color:#fff">‹</span>确认订单</div>
+      <div class="content">
+        <div style="height:84px;background:linear-gradient(135deg,var(--brand-l),var(--brand-d))"></div>
+        <div class="addr">
+          <span class="def">默认</span>
+          <span class="pin">📍</span>
+          <div class="bd">
+            <div class="p1">张师傅<span>138****6688</span></div>
+            <div class="p2">广东省深圳市南山区粤海街道深南大道 9988 号 XX 产业园 3 栋 501</div>
+          </div>
+          <span class="arr">›</span>
+        </div>
+        <div class="co-items">
+          <div class="co-row">
+            <div class="th">🪛</div>
+            <div class="bd"><div class="nm">博世 13mm 电锤冲击钻 GSB600RE</div><div class="sp">标配 ×1</div></div>
+            <div class="pr">¥399.00<span class="q">×1</span></div>
+          </div>
+          <div class="co-row">
+            <div class="th">🔩</div>
+            <div class="bd"><div class="nm">304 不锈钢膨胀螺丝 M8×100</div><div class="sp">100 支装 ×2</div></div>
+            <div class="pr">¥39.80<span class="q">×2</span></div>
+          </div>
+        </div>
+        <div class="co-cell"><span class="k">配送方式</span><span class="v">普通快递 · 48h 内发货</span></div>
+        <div class="co-cell"><span class="k">运费</span><span class="v free">¥0.00（满 99 包邮）</span></div>
+        <div class="co-cell"><span class="k">买家留言</span><span class="v" style="color:#C4C9D1">选填，建议与卖家协商一致</span></div>
+        <div class="pay-way">
+          <div class="pay-i"><span class="wx">💬</span>微信支付<span class="rd">✓</span></div>
+        </div>
+        <div class="co-cell" style="margin-top:12px;border-radius:14px"><span class="k">商品合计</span><span class="v">共 3 件 · ¥438.80</span></div>
+      </div>
+      <div class="submit-bar">
+        <span class="tot">实付：<b>¥438.80</b></span>
+        <button class="btn solid">提交订单</button>
+      </div>
+    </div></div>
+  </section>
+
+  <!-- 07 地址编辑 -->
+  <section class="phone-wrap">
+    <div class="phone-label"><b>07</b>地址编辑 · pages/address-edit</div>
+    <div class="phone"><div class="screen">
+      <div class="status"><span>9:41</span><span class="r">●●● ⚡ 🔋</span></div>
+      <div class="nav" style="background:transparent;position:absolute;top:40px;left:0;right:0;color:#fff;z-index:5"><span class="back" style="color:#fff">‹</span>编辑地址</div>
+      <div class="content">
+        <div style="height:84px;background:linear-gradient(135deg,var(--brand-l),var(--brand-d))"></div>
+        <div class="form">
+          <div class="f-row"><span class="k">收货人 <span class="req">*</span></span><span class="v">张师傅</span></div>
+          <div class="f-row"><span class="k">手机号 <span class="req">*</span></span><span class="v">138 0013 8000</span></div>
+          <div class="f-row"><span class="k">所在地区 <span class="req">*</span></span><span class="v">广东省 深圳市 南山区</span><span class="arr">›</span></div>
+          <div class="f-row"><span class="k">详细地址 <span class="req">*</span></span><span class="v">粤海街道深南大道 9988 号 3 栋 501</span></div>
+        </div>
+        <div class="form">
+          <div class="f-row"><span class="k">设为默认</span><span class="v dim" style="color:#9AA1AC">默认收货地址</span><span class="switch"></span></div>
+          <div class="f-row"><span class="k">标签</span>
+            <span class="spec-pill" style="background:#FFF0E4;color:#E86A05">公司</span>
+            <span class="spec-pill">家</span><span class="spec-pill">工地</span>
+          </div>
+        </div>
+        <div class="save-btn">保存地址</div>
+        <div class="notice">为保障配送时效，请确保手机号可正常接听</div>
+      </div>
+    </div></div>
+  </section>
+
+  <!-- 08 订单列表 -->
+  <section class="phone-wrap">
+    <div class="phone-label"><b>08</b>我的订单 · pages/orders</div>
+    <div class="phone"><div class="screen">
+      <div class="status"><span>9:41</span><span class="r">●●● ⚡ 🔋</span></div>
+      <div class="nav" style="background:transparent;position:absolute;top:40px;left:0;right:0;color:#fff;z-index:5"><span class="back" style="color:#fff">‹</span>我的订单</div>
+      <div class="content">
+        <div style="height:84px;background:linear-gradient(135deg,var(--brand-l),var(--brand-d))"></div>
+        <div class="otabs">
+          <div class="otab on">全部</div><div class="otab">待付款</div><div class="otab">待发货</div><div class="otab">待收货</div><div class="otab">已完成</div>
+        </div>
+        <div class="order">
+          <div class="oh">🏪 五金优选自营店 <span class="st">待付款</span></div>
+          <div class="oi"><div class="th">🪛</div><div class="bd"><div class="nm">博世 13mm 电锤冲击钻 GSB600RE</div><div class="sp">标配 ×1</div></div><div class="pr">¥399.00<span>×1</span></div></div>
+          <div class="of"><span class="obtn">取消订单</span><span class="obtn pri">去付款</span></div>
+        </div>
+        <div class="order">
+          <div class="oh">🏪 五金优选自营店 <span class="st b">待发货</span></div>
+          <div class="oi"><div class="th">🔩</div><div class="bd"><div class="nm">304 不锈钢膨胀螺丝 M8×100</div><div class="sp">100 支装 ×2</div></div><div class="pr">¥39.80<span>×2</span></div></div>
+          <div class="of"><span class="obtn">提醒发货</span><span class="obtn">申请退款</span></div>
+        </div>
+        <div class="order">
+          <div class="oh">🏪 五金优选自营店 <span class="st g">已完成</span></div>
+          <div class="oi"><div class="th">📏</div><div class="bd"><div class="nm">10m 钢卷尺 自动锁止工程款</div><div class="sp">黄色 ×1</div></div><div class="pr">¥15.80<span>×1</span></div></div>
+          <div class="of"><span class="obtn">删除订单</span><span class="obtn pri">再次购买</span></div>
+        </div>
+      </div>
+    </div></div>
+  </section>
+
+  <!-- 09 支付结果 -->
+  <section class="phone-wrap">
+    <div class="phone-label"><b>09</b>支付结果 · pages/pay-result</div>
+    <div class="phone"><div class="screen">
+      <div class="status"><span>9:41</span><span class="r">●●● ⚡ 🔋</span></div>
+      <div class="nav" style="background:transparent;position:absolute;top:40px;left:0;right:0;color:#fff;z-index:5"><span class="back" style="color:#fff">‹</span>支付结果</div>
+      <div class="content">
+        <div style="height:84px;background:linear-gradient(135deg,var(--brand-l),var(--brand-d))"></div>
+        <div class="res-ok">
+          <div class="circle">✓</div>
+          <h2>支付成功</h2>
+          <div class="amt"><small>¥</small>438.80</div>
+          <div class="meta">订单号：WJ20261030000123<br>商家将在 48 小时内发货，请保持电话畅通</div>
+        </div>
+        <div class="res-addr">
+          <div class="t">📍 收货信息</div>
+          <div class="d">张师傅 138****6688<br>广东省深圳市南山区粤海街道深南大道 9988 号 3 栋 501</div>
+        </div>
+        <div class="res-btns">
+          <button class="btn ghost-o">返回首页</button>
+          <button class="btn solid">查看订单</button>
+        </div>
+        <div class="notice">支付由微信支付提供 · 演示版默认 MOCK 支付模式</div>
+      </div>
+    </div></div>
+  </section>
+
+  <!-- 10 我的 -->
+  <section class="phone-wrap">
+    <div class="phone-label"><b>10</b>我的 · pages/mine</div>
+    <div class="phone"><div class="screen">
+      <div class="status"><span>9:41</span><span class="r">●●● ⚡ 🔋</span></div>
+      <div class="content">
+        <div class="mine-head">
+          <div class="av">👤</div>
+          <div><div class="p1">张师傅</div><div class="p2">138****6688 ｜ 装修老师傅</div></div>
+          <span class="gear">⚙️</span>
+        </div>
+        <div class="mine-card">
+          <div class="t">我的订单<span class="more">全部订单 ›</span></div>
+          <div class="ords">
+            <div class="ord-i"><span class="em">💳</span>待付款<span class="bdg">1</span></div>
+            <div class="ord-i"><span class="em">📦</span>待发货<span class="bdg">2</span></div>
+            <div class="ord-i"><span class="em">🚚</span>待收货<span class="bdg">1</span></div>
+            <div class="ord-i"><span class="em">✅</span>已完成</div>
+            <div class="ord-i"><span class="em">⭐</span>待评价</div>
+          </div>
+        </div>
+        <div class="menu-card">
+          <div class="menu-i"><span class="em">📍</span>收货地址管理<span class="tagm">3 个</span><span class="arr">›</span></div>
+          <div class="menu-i"><span class="em">🎟️</span>优惠券<span class="tagm">2 张可用</span><span class="arr">›</span></div>
+          <div class="menu-i"><span class="em">📞</span>联系客服<span class="arr">›</span></div>
+          <div class="menu-i"><span class="em">🧾</span>发票管理<span class="arr">›</span></div>
+          <div class="menu-i"><span class="em">ℹ️</span>关于五金商城<span class="arr">›</span></div>
+        </div>
+        <div class="menu-card">
+          <div class="menu-i"><span class="em">🏬</span>商家入口<span class="tagm">切换后台</span><span class="arr">›</span></div>
+        </div>
+        <div class="ver">五金商城演示版 v1.0 · 微信支付 v3 已对接</div>
+      </div>
+      <div class="tabbar">
+        <div class="tab"><span class="ic">🏠</span>首页</div>
+        <div class="tab"><span class="ic">▦</span>分类</div>
+        <div class="tab"><span class="ic">🛒</span>购物车</div>
+        <div class="tab active"><span class="ic">👤</span>我的</div>
+      </div>
+    </div></div>
+  </section>
+
+</main>
+</body>
+</html>
+

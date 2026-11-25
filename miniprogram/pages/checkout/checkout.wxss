@@ -1,0 +1,69 @@
+/* 结算 */
+.addr { background: #fff; margin: 24rpx 32rpx 0; border-radius: 24rpx; padding: 28rpx 30rpx; display: flex; gap: 20rpx; align-items: center; position: relative; }
+.addr .pin { font-size: 40rpx; }
+.addr .bd { flex: 1; min-width: 0; }
+.addr .p1 { font-size: 30rpx; font-weight: 700; position: relative; padding-right: 90rpx; }
+.addr .p1 text { color: #5A616B; font-weight: 400; font-size: 26rpx; margin-left: 20rpx; }
+.addr .p1 .def { position: absolute; right: 0; top: 0; font-size: 20rpx; color: #E86A05; background: #FFF0E4; padding: 4rpx 14rpx; border-radius: 8rpx; margin-left: 0; }
+.addr .p2 { font-size: 24rpx; color: #5A616B; margin-top: 10rpx; line-height: 1.5; }
+.addr .arr { color: #C4C9D1; font-size: 30rpx; }
+
+.co-items { background: #fff; margin: 24rpx 32rpx 0; border-radius: 24rpx; padding: 8rpx 30rpx; }
+.co-row { display: flex; gap: 22rpx; padding: 24rpx 0; border-bottom: 2rpx solid #EDEFF2; align-items: center; }
+.co-row:last-child { border-bottom: none; }
+.co-row .th { width: 120rpx; height: 120rpx; flex-shrink: 0; }
+.co-row .bd { flex: 1; min-width: 0; }
+.co-row .nm { font-size: 26rpx; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.co-row .sp { font-size: 22rpx; color: #9AA1AC; margin-top: 8rpx; }
+.co-row .pr { text-align: right; font-size: 26rpx; color: #1A1D21; }
+.co-row .pr .q { display: block; color: #9AA1AC; font-size: 22rpx; margin-top: 8rpx; }
+
+.co-cell { background: #fff; margin: 20rpx 32rpx 0; border-radius: 24rpx; padding: 26rpx 30rpx; display: flex; font-size: 27rpx; align-items: center; }
+.co-cell .k { color: #5A616B; }
+.co-cell .v { margin-left: auto; color: #1A1D21; text-align: right; }
+.co-cell .v.free { color: #16A34A; }
+.rmk { margin-left: auto; flex: 1; text-align: right; font-size: 26rpx; }
+
+.pay-way { background: #fff; margin: 20rpx 32rpx 0; border-radius: 24rpx; padding: 8rpx 30rpx; }
+.pay-i { display: flex; align-items: center; gap: 20rpx; font-size: 28rpx; padding: 24rpx 0 8rpx; }
+.pay-i .wx { width: 56rpx; height: 56rpx; border-radius: 16rpx; background: #09BB07; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 32rpx; }
+.pay-i .rd { margin-left: auto; width: 40rpx; height: 40rpx; border-radius: 50%; background: #16A34A; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 24rpx; }
+.pay-note { font-size: 21rpx; color: #C4C9D1; padding-bottom: 22rpx; }
+.pay-note.pay-off { color: #E5484D; }
+
+.pad { height: 160rpx; }
+.co-privacy { margin: 20rpx 32rpx 0; padding: 22rpx 26rpx; background: #F7F8FA; border-radius: 20rpx; font-size: 21rpx; line-height: 1.7; color: #8A9099; }
+.co-privacy .lk { color: #2F6FED; }
+.submit-bar { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 2rpx solid #EDEFF2; display: flex; align-items: center; padding: 16rpx 32rpx; gap: 24rpx; z-index: 30; }
+.submit-bar .tot { font-size: 24rpx; color: #5A616B; }
+.sbtn { flex: none; padding: 0 56rpx; font-size: 30rpx; }
+.sbtn::after { border: none; }
+
+/* 优惠券行 */
+.co-cell .v.off { color: #E5484D; font-weight: 600; }
+.co-cell .v.ph { color: #9AA1AC; }
+.co-cell .arr { margin-left: 12rpx; color: #C4C9D1; font-size: 30rpx; line-height: 1; }
+
+/* 优惠券选择弹层 */
+.cp-mask { position: fixed; left: 0; right: 0; top: 0; bottom: 0; background: rgba(0, 0, 0, 0.45); z-index: 40; }
+.cp-sheet { position: fixed; left: 0; right: 0; bottom: 0; max-height: 72vh; background: #fff; border-radius: 28rpx 28rpx 0 0; z-index: 41; display: flex; flex-direction: column; padding-bottom: env(safe-area-inset-bottom); }
+.cp-hd { display: flex; align-items: center; padding: 28rpx 32rpx 18rpx; }
+.cp-hd .cp-t { font-size: 30rpx; font-weight: 700; }
+.cp-hd .cp-x { margin-left: auto; font-size: 40rpx; color: #C4C9D1; line-height: 1; }
+.cp-body { flex: 1; overflow: hidden; padding: 0 32rpx 24rpx; box-sizing: border-box; }
+.cp-none { display: flex; align-items: center; padding: 26rpx 0; font-size: 27rpx; color: #5A616B; border-bottom: 2rpx solid #EDEFF2; }
+.cp-none .ck { margin-left: auto; color: #E86A05; font-size: 30rpx; }
+.cp-i { display: flex; align-items: center; padding: 22rpx 0; border-bottom: 2rpx solid #EDEFF2; }
+.cp-i .cp-face { flex: none; width: 168rpx; padding: 16rpx 0; border-radius: 16rpx; background: linear-gradient(135deg, #FF9A3D, #E86A05); color: #fff; display: flex; flex-direction: column; align-items: center; }
+.cp-i .cp-face .f { font-size: 36rpx; font-weight: 700; line-height: 1.2; }
+.cp-i .cp-face .r { font-size: 19rpx; opacity: 0.92; margin-top: 4rpx; text-align: center; padding: 0 6rpx; }
+.cp-i.off .cp-face { background: linear-gradient(135deg, #D8DCE2, #B9BFC8); }
+.cp-i .cp-info { flex: 1; min-width: 0; margin-left: 20rpx; }
+.cp-i .cp-info .n { font-size: 27rpx; font-weight: 600; color: #1A1D21; }
+.cp-i .cp-info .d { font-size: 21rpx; color: #9AA1AC; margin-top: 6rpx; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-i .cp-info .e { font-size: 21rpx; color: #B4BAC4; margin-top: 6rpx; }
+.cp-i .cp-info .warn { font-size: 21rpx; color: #E5484D; margin-top: 6rpx; }
+.cp-i .ck { flex: none; margin-left: 14rpx; color: #E86A05; font-size: 30rpx; }
+.cp-i.sel { background: #FFF9F4; }
+.cp-empty { font-size: 24rpx; color: #9AA1AC; text-align: center; padding: 60rpx 0; }
+

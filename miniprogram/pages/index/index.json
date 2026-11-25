@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "五金商城",
+  "usingComponents": {
+    "privacy-popup": "/components/privacy-popup/index"
+  }
+}

@@ -1,0 +1,50 @@
+<view class="page">
+  <block wx:if="{{items.length}}">
+    <view class="store-row">🏪 {{s.cartStore}} <text class="arr">›</text></view>
+
+    <view class="cart-item" wx:for="{{items}}" wx:key="id">
+      <view class="ck {{item.checked ? 'on' : ''}}" data-i="{{index}}" bindtap="toggleItem">{{item.checked ? '✓' : ''}}</view>
+      <view class="thumb th" style="background:{{item.bg}}">
+        <image wx:if="{{item.image}}" src="{{item.image}}" mode="aspectFill"></image>
+        <text wx:else class="em">{{item.em}}</text>
+      </view>
+      <view class="bd">
+        <view class="nm">{{item.name}}</view>
+        <text class="sp">编号 {{item.id}} · 库存 {{item.stock}}</text>
+        <view class="row2">
+          <view class="price"><text class="y">¥</text><text class="n">{{item.priceText}}</text></view>
+          <view class="step" wx:if="{{!manage}}">
+            <b data-i="{{index}}" bindtap="sub">－</b>
+            <i>{{item.count}}</i>
+            <b data-i="{{index}}" bindtap="add">＋</b>
+          </view>
+          <view class="del" wx:else data-i="{{index}}" bindtap="remove">删除</view>
+        </view>
+      </view>
+    </view>
+
+    <view class="notice">🚚 {{s.cartNotice}}</view>
+
+    <view class="sumbar-pad"></view>
+    <view class="cart-sum safe-bottom">
+      <view class="all" bindtap="toggleAll">
+        <view class="ck {{all ? 'on' : ''}}">{{all ? '✓' : ''}}</view>
+        <text>{{s.cartAllText}}</text>
+      </view>
+      <view class="tot" wx:if="{{checkedCount}}">合计：<text class="price"><text class="y">¥</text><text class="n">{{total}}</text></text></view>
+      <view class="tot dim" wx:else>{{s.cartCheckTip}}</view>
+      <view class="go {{checkedCount ? '' : 'off'}}" bindtap="settle">{{s.cartSettleText}}({{checkedCount || 0}})</view>
+    </view>
+
+    <view class="fixed-right">
+      <text bindtap="toggleManage">{{manage ? '完成' : '管理'}}</text>
+    </view>
+  </block>
+
+  <view class="empty" wx:else>
+    <text class="em">🛒</text>
+    <text class="tx">{{s.cartEmptyText}}</text>
+    <button class="btn btn-primary ebtn" bindtap="goHome">{{s.cartEmptyBtn}}</button>
+  </view>
+</view>
+

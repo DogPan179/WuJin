@@ -1,0 +1,25 @@
+<view class="pp-mask" wx:if="{{show}}" catchtouchmove="noop">
+  <view class="pp-sheet">
+    <view class="pp-hd">{{appName}}个人信息保护提示</view>
+
+    <scroll-view class="pp-bd" scroll-y>
+      <view class="pp-bd-in">
+        <view class="pp-p">你好！为了向你提供下单、配送与售后服务，我们仅在你主动填写后收集并在必要范围内使用以下信息：</view>
+        <view class="pp-li">· 收货人姓名、手机号、收货地址 —— 用于生成订单、快递配送与售后联系；</view>
+        <view class="pp-li">· 订单信息与支付结果 —— 用于交易履约、订单查询与对账；</view>
+        <view class="pp-li">· 微信登录标识（openid）—— 用于识别你的身份与订单归属。</view>
+        <view class="pp-p">我们不会收集你的精确位置、通讯录、相册、相机、麦克风与剪贴板信息，也不会向无关第三方提供。你可随时在「我的 → 个人信息管理」查看、更正、删除本机收货信息或撤回授权。</view>
+        <view class="pp-scene" wx:if="{{scene}}">当前场景：{{scene}}</view>
+      </view>
+    </scroll-view>
+
+    <view class="pp-consent">
+      请阅读并同意<text class="pp-lk" catchtap="openAgreement">《用户服务协议》</text>和<text class="pp-lk" catchtap="openPrivacy">《隐私政策》</text>（{{version}}）。只有在你同意后，我们才会收集上述信息；拒绝同意不影响你浏览商品。
+    </view>
+
+    <view class="pp-ft">
+      <view class="pp-btn no" catchtap="disagree">不同意</view>
+      <view class="pp-btn yes" catchtap="agree">同意并继续</view>
+    </view>
+  </view>
+</view>

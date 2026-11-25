@@ -1,0 +1,5 @@
+/server/.env
+/server/certs/
+/data/db.json
+/data/uploads/
+/project.private.config.json

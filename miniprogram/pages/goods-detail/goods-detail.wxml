@@ -1,0 +1,100 @@
+<view class="loading" wx:if="{{loading && !g}}">
+  <text class="spin">⏳</text>
+  <text class="tx">商品加载中…</text>
+</view>
+
+<view class="page" wx:if="{{g}}">
+  <view class="hero" style="background: linear-gradient(160deg, {{g.bg}}, #FFEBDA);">
+    <image wx:if="{{g.image}}" src="{{g.image}}" mode="aspectFill" class="hero-img"></image>
+    <text wx:else class="em">{{g.em}}</text>
+    <text class="cap">{{s.goodsCaption}}</text>
+    <view class="dots"><i></i><i></i><i></i></view>
+  </view>
+
+  <view class="price-bar">
+    <view class="price"><text class="y">¥</text><text class="n n-big">{{priceText}}</text></view>
+    <text class="old" wx:if="{{oldText}}">¥{{oldText}}</text>
+    <text class="pro" wx:if="{{g.old}}">限时直降</text>
+    <text class="sold">已售 {{g.sales}}</text>
+  </view>
+
+  <view class="title-bar">
+    <view class="h2">{{g.name}}</view>
+    <view class="rate-row">
+      <text class="rt">★ {{rating}}</text>
+      <text class="rc" wx:if="{{reviewCount}}">{{reviewCount}} 条评价</text>
+      <text class="rc" wx:else>暂无评价</text>
+    </view>
+    <view class="tags">
+      <text class="tag tag-o">{{s.goodsTag1}}</text>
+      <text class="tag tag-b">{{s.goodsTag2}}</text>
+      <text class="tag tag-o">{{s.goodsTag3}}</text>
+      <text class="tag tag-b">{{s.goodsTag4}}</text>
+    </view>
+  </view>
+
+  <view class="cell"><text class="k">分类</text><text class="v">{{g.catName}}</text><text class="arr">›</text></view>
+  <view class="cell"><text class="k">编号</text><text class="v">{{g.id}}</text></view>
+  <view class="cell">
+    <text class="k">库存</text>
+    <text class="v {{soldOut ? 'red' : ''}}">{{soldOut ? '暂时缺货' : '充足 · ' + g.stock + ' 件'}}</text>
+  </view>
+  <view class="cell"><text class="k">配送</text><text class="v">{{s.goodsShipNote}}</text></view>
+
+  <view class="svc">
+    <text>{{s.goodsSvc1}}</text><text>{{s.goodsSvc2}}</text><text>{{s.goodsSvc3}}</text>
+  </view>
+
+  <view class="rv-card">
+    <view class="rv-hd">
+      <text class="rv-t">商品评价</text>
+      <text class="rv-s" wx:if="{{reviewCount}}">★ {{rating}} · {{reviewCount}} 条</text>
+      <text class="rv-s" wx:else>暂无评价</text>
+    </view>
+    <block wx:if="{{shownReviews.length}}">
+      <view class="rv-i" wx:for="{{shownReviews}}" wx:key="id" wx:for-index="ri">
+        <view class="rv-top">
+          <text class="rv-nick">{{item.nick}}</text>
+          <view class="rv-stars">
+            <text class="s {{st <= item.rating ? 'on' : ''}}" wx:for="{{item.stars}}" wx:for-item="st" wx:key="*this">★</text>
+          </view>
+        </view>
+        <view class="rv-c" wx:if="{{item.content}}">{{item.content}}</view>
+        <view class="rv-imgs" wx:if="{{item.images.length}}">
+          <image wx:for="{{item.images}}" wx:for-item="img" wx:key="*this" src="{{img}}" mode="aspectFill"
+                 class="rv-img" data-i="{{ri}}" data-src="{{img}}" bindtap="previewReviewImage"></image>
+        </view>
+        <view class="rv-time">{{item.createdAt}}</view>
+      </view>
+      <view class="rv-more" wx:if="{{reviews.length > 3}}" bindtap="toggleReviews">{{showAllReviews ? '收起评价' : '查看全部评价'}}</view>
+    </block>
+    <view class="rv-empty" wx:else>{{loading ? '评价加载中…' : '暂无评价，期待你的分享'}}</view>
+  </view>
+
+  <view class="detail-strip">
+    <view class="t">{{s.goodsDescTitle}}</view>
+    <view class="desc" wx:if="{{g.desc}}">{{g.desc}}</view>
+    <view class="params" wx:for="{{paramRows}}" wx:key="k">
+      <text class="pk">{{item.k}}</text><text class="pv">{{item.v}}</text>
+    </view>
+    <view class="ph">{{s.goodsDescPlaceholder}}</view>
+  </view>
+
+  <view class="pad"></view>
+</view>
+
+<view class="empty" wx:if="{{!g && !loading}}">
+  <text class="em">🔍</text>
+  <text class="tx">{{s.goodsEmptyText}}</text>
+</view>
+
+<view class="action-bar safe-bottom" wx:if="{{g}}">
+  <button class="ico" open-type="contact" session-from="goods">
+    <text class="i">🛎️</text><text class="t">客服</text>
+  </button>
+  <view class="ico {{favorited ? 'on' : ''}}" bindtap="toggleFav">
+    <text class="i">{{favorited ? '⭐' : '☆'}}</text><text class="t">{{favorited ? '已收藏' : '收藏'}}</text>
+  </view>
+  <button class="btn btn-ghost abtn" bindtap="addToCart">加入购物车</button>
+  <button class="btn btn-primary abtn" bindtap="buyNow" disabled="{{soldOut}}">立即购买</button>
+</view>

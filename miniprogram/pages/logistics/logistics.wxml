@@ -1,0 +1,67 @@
+<view class="page">
+  <view class="loading" wx:if="{{loading}}">
+    <text class="spin">⏳</text>
+    <text class="tx">正在查询物流…</text>
+  </view>
+
+  <view class="empty" wx:elif="{{fail}}">
+    <text class="em">🚚</text>
+    <view class="tx">{{fail}}</view>
+    <button class="btn btn-ghost ebtn" bindtap="load">重新加载</button>
+  </view>
+
+  <view class="empty" wx:elif="{{notShipped}}">
+    <text class="em">📦</text>
+    <view class="tx">商家还未发货，暂无物流信息</view>
+    <view class="sub">发货后可在这里查看快递公司与运输轨迹</view>
+    <button class="btn btn-ghost ebtn" bindtap="goOrders">返回订单</button>
+  </view>
+
+  <block wx:else>
+    <view class="card wl">
+      <view class="wl-hd">
+        <text class="em">🚚</text>
+        <view class="bd">
+          <view class="cp">{{info.company || '快递公司待更新'}}</view>
+          <view class="no" wx:if="{{info.no}}">{{info.no}}</view>
+        </view>
+        <button class="cbtn" wx:if="{{info.no}}" bindtap="copyNo">复制单号</button>
+      </view>
+      <view class="wl-ft" wx:if="{{info.updatedAt}}">物流更新于 {{info.updatedAt}}</view>
+    </view>
+
+    <view class="card tl">
+      <view class="tl-t">运输轨迹</view>
+      <view class="tl-i {{item.on ? 'on' : ''}}" wx:for="{{traces}}" wx:key="key">
+        <view class="dot"></view>
+        <view class="tl-bd">
+          <view class="tx">{{item.text}}</view>
+          <view class="tm">{{item.time}}</view>
+        </view>
+      </view>
+      <view class="tl-empty" wx:if="{{!traces.length}}">暂无轨迹信息，请稍后再试</view>
+    </view>
+
+    <view class="card od" wx:if="{{order}}">
+      <view class="od-t">订单信息</view>
+      <view class="od-row" bindtap="copyOrderNo">
+        <text class="k">订单号</text>
+        <text class="v">{{order.id}}</text>
+        <text class="arr">复制 ›</text>
+      </view>
+      <view class="od-row" wx:if="{{order.address}}">
+        <text class="k">收货信息</text>
+        <text class="v">{{order.address.name}} {{order.address.phone}}</text>
+      </view>
+      <view class="od-row" wx:if="{{order.address}}">
+        <text class="k">收货地址</text>
+        <text class="v">{{order.address.text}}</text>
+      </view>
+    </view>
+
+    <view class="btns">
+      <button class="btn btn-ghost rb" bindtap="goOrders">返回订单</button>
+      <button class="btn btn-primary rb" bindtap="load">刷新物流</button>
+    </view>
+  </block>
+</view>

@@ -1,0 +1,19 @@
+/* 协议 / 隐私政策文档排版 */
+.doc { padding: 32rpx 36rpx 80rpx; }
+.doc-hd { padding: 8rpx 0 24rpx; }
+.doc-hd .t { font-size: 40rpx; font-weight: 700; color: #1A1D21; }
+.doc-hd .s { font-size: 22rpx; color: #9AA1AC; margin-top: 12rpx; }
+.doc-note { background: #FFF7F0; border: 2rpx solid #FFE2CC; border-radius: 20rpx; padding: 24rpx; font-size: 24rpx; line-height: 1.7; color: #8A5A21; margin-bottom: 28rpx; }
+.sec { margin-bottom: 32rpx; }
+.sec .h { font-size: 29rpx; font-weight: 700; color: #1A1D21; margin-bottom: 14rpx; }
+.sec .p { font-size: 26rpx; line-height: 1.85; color: #5A616B; margin-bottom: 12rpx; }
+.tbl { border: 2rpx solid #EDEFF2; border-radius: 16rpx; overflow: hidden; margin: 16rpx 0 20rpx; }
+.tr { display: flex; border-bottom: 2rpx solid #EDEFF2; }
+.tr:last-child { border-bottom: none; }
+.tr.th { background: #F7F8FA; }
+.tr text { font-size: 22rpx; line-height: 1.6; padding: 16rpx 14rpx; color: #5A616B; }
+.tr.th text { font-weight: 700; color: #1A1D21; }
+.c1 { width: 32%; border-right: 2rpx solid #EDEFF2; }
+.c2 { flex: 1; border-right: 2rpx solid #EDEFF2; }
+.c3 { width: 15%; text-align: center; }
+.doc-ft { font-size: 22rpx; color: #9AA1AC; line-height: 1.8; text-align: center; padding-top: 24rpx; border-top: 2rpx solid #EDEFF2; }

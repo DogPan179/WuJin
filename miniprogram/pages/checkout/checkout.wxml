@@ -1,0 +1,116 @@
+<view class="page">
+  <!-- 快递地址 -->
+  <view class="addr" bindtap="pickAddr">
+    <text class="pin">📍</text>
+    <view class="bd" wx:if="{{addr}}">
+      <view class="p1">{{addr.name}}<text>{{addr.phone}}</text>
+        <text class="def" wx:if="{{addr.def}}">默认</text>
+      </view>
+      <view class="p2">{{addr.region[0]}}{{addr.region[1]}}{{addr.region[2]}} {{addr.detail}}</view>
+    </view>
+    <view class="bd" wx:else>
+      <view class="p1">{{s.checkoutAddrEmpty}}</view>
+      <view class="p2">{{s.checkoutAddrEmptySub}}</view>
+    </view>
+    <text class="arr">›</text>
+  </view>
+
+  <!-- 商品清单 -->
+  <view class="co-items" wx:if="{{items.length}}">
+    <view class="co-row" wx:for="{{items}}" wx:key="id">
+      <view class="thumb th" style="background:{{item.bg}}">
+        <image wx:if="{{item.image}}" src="{{item.image}}" mode="aspectFill"></image>
+        <text wx:else class="em">{{item.em}}</text>
+      </view>
+      <view class="bd">
+        <view class="nm">{{item.name}}</view>
+        <view class="sp">编号 {{item.id}}</view>
+      </view>
+      <view class="pr">¥{{item.priceText}}<text class="q">×{{item.count}}</text></view>
+    </view>
+  </view>
+  <view class="empty" wx:else>
+    <text class="em">📦</text>
+    <text class="tx">没有待结算的商品</text>
+  </view>
+
+  <block wx:if="{{items.length}}">
+    <view class="co-cell"><text class="k">配送方式</text><text class="v">{{s.checkoutDelivery}}</text></view>
+    <view class="co-cell">
+      <text class="k">运费</text>
+      <text class="v {{fee == 0 ? 'free' : ''}}">{{fee == 0 ? feeFreeLabel : feeLabel}}</text>
+    </view>
+    <view class="co-cell" bindtap="openCoupon">
+      <text class="k">优惠券</text>
+      <text class="v {{discount > 0 ? 'off' : 'ph'}}">{{couponText}}</text>
+      <text class="arr">›</text>
+    </view>
+    <view class="co-cell">
+      <text class="k">买家留言</text>
+      <input class="rmk" placeholder="{{s.checkoutRemarkPlaceholder}}" value="{{remark}}" bindinput="onRemark" maxlength="50" />
+    </view>
+
+    <view class="pay-way">
+      <view class="pay-i">
+        <text class="wx">💬</text>
+        <text>微信支付</text>
+        <text class="rd">✓</text>
+      </view>
+      <view class="pay-note">{{s.checkoutPayNote}}</view>
+      <view class="pay-note pay-off" wx:if="{{payStatus === 'disabled' || payStatus === 'unconfigured'}}">在线支付暂未开通，请联系商家后再下单</view>
+      <view class="pay-note pay-off" wx:if="{{payStatus === 'mock'}}">当前为模拟支付模式，不会产生真实扣款</view>
+    </view>
+
+    <view class="co-cell"><text class="k">商品合计</text><text class="v">共 {{count}} 件 · ¥{{subText}}</text></view>
+    <view class="co-cell" wx:if="{{discount > 0}}">
+      <text class="k">优惠</text>
+      <text class="v off">-¥{{discountText}}</text>
+    </view>
+
+    <view class="co-privacy">
+      {{s.checkoutPrivacyLead}}<text class="lk" catchtap="openAgreement">《用户服务协议》</text>和<text class="lk" catchtap="openPrivacy">《隐私政策》</text>{{s.checkoutPrivacyTail}}
+    </view>
+
+    <view class="pad"></view>
+  </block>
+
+  <!-- 提交栏 -->
+  <view class="submit-bar safe-bottom" wx:if="{{items.length}}">
+    <view class="tot">实付：<text class="price"><text class="y">¥</text><text class="n-big">{{total}}</text></text></view>
+    <button class="btn btn-primary sbtn" loading="{{submitting}}" disabled="{{submitting}}" bindtap="submit">{{addr ? '提交订单' : '请先填写收货地址'}}</button>
+  </view>
+
+  <!-- 优惠券选择弹层 -->
+  <view class="cp-mask" wx:if="{{showCoupon}}" bindtap="closeCoupon"></view>
+  <view class="cp-sheet" wx:if="{{showCoupon}}">
+    <view class="cp-hd">
+      <text class="cp-t">选择优惠券</text>
+      <text class="cp-x" bindtap="closeCoupon">×</text>
+    </view>
+    <scroll-view class="cp-body" scroll-y>
+      <view class="cp-none {{couponId ? '' : 'on'}}" data-id="" bindtap="chooseCoupon">
+        <text>不使用优惠券</text>
+        <text class="ck" wx:if="{{!couponId}}">✓</text>
+      </view>
+      <view class="cp-i {{item.usable ? '' : 'off'}} {{couponId === item.id ? 'sel' : ''}}"
+            wx:for="{{coupons}}" wx:key="id" data-id="{{item.id}}" bindtap="chooseCoupon">
+        <view class="cp-face">
+          <text class="f">{{item.faceText}}</text>
+          <text class="r">{{item.ruleText}}</text>
+        </view>
+        <view class="cp-info">
+          <view class="n">{{item.title}}</view>
+          <view class="d" wx:if="{{item.description}}">{{item.description}}</view>
+          <view class="e">{{item.endText}}</view>
+          <view class="warn" wx:if="{{!item.usable}}">{{item.reason}}</view>
+        </view>
+        <text class="ck" wx:if="{{couponId === item.id}}">✓</text>
+      </view>
+      <view class="cp-empty" wx:if="{{!coupons.length}}">暂无可用优惠券</view>
+    </scroll-view>
+  </view>
+
+  <privacy-popup show="{{showPrivacy}}" scene="提交订单"
+                 bind:agree="onPrivacyAgree" bind:disagree="onPrivacyDisagree" />
+</view>
+

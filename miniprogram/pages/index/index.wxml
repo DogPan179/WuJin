@@ -1,0 +1,61 @@
+<view class="page">
+  <view class="brand-head">
+    <view class="brand-title">
+      <image wx:if="{{s.brandLogoImage}}" class="logo logo-img" src="{{s.brandLogoImage}}" mode="aspectFill"></image>
+      <view wx:else class="logo">{{s.brandLogo}}</view>
+      <text>{{s.brandName}}</text><text class="mini">{{s.brandBadge}}</text>
+    </view>
+    <view class="searchbar" bindtap="goSearch">
+      <text class="ic">🔍</text><text class="ph">{{s.brandSearchPlaceholder}}</text>
+    </view>
+  </view>
+
+  <view class="banner">
+    <image wx:if="{{s.homeBannerImage}}" class="banner-img" src="{{s.homeBannerImage}}" mode="aspectFill"></image>
+    <text wx:else class="em">🧰</text>
+    <view class="bd">
+      <view class="h">{{s.homeBannerTitle}}</view>
+      <view class="s">{{s.homeBannerSubtitle}}</view>
+    </view>
+    <view class="cta">{{s.homeBannerCta}}</view>
+  </view>
+
+  <view class="grid8">
+    <view class="g8" wx:for="{{cats}}" wx:key="id" data-key="{{item.key}}" bindtap="goCat">
+      <view class="g8i" style="background:{{item.bg}}">{{item.icon}}</view>
+      <text>{{item.name}}</text>
+    </view>
+  </view>
+
+  <view class="floor">
+    <view class="ft">{{s.homeHotTitle}}</view>
+    <view class="more" bindtap="goMore">{{s.homeMoreText}}</view>
+  </view>
+
+  <view class="goods-grid">
+    <view class="gcard" wx:for="{{hot}}" wx:key="id" data-id="{{item.id}}" bindtap="goGoods">
+      <view class="thumb gthumb" style="background:{{item.bg}}">
+        <image wx:if="{{item.image}}" src="{{item.image}}" mode="aspectFill"></image>
+        <text wx:else class="em">{{item.em}}</text>
+        <text wx:if="{{item.old}}" class="promo">{{s.homePromoTag}}</text>
+      </view>
+      <view class="gi">
+        <view class="nm">{{item.name}}</view>
+        <view class="tags">
+          <text wx:for="{{item.tags}}" wx:for-item="t" wx:key="*this" class="tag {{index % 2 ? 'tag-b' : 'tag-o'}}">{{t}}</text>
+        </view>
+        <view class="pr">
+          <view class="price"><text class="y">¥</text><text class="n">{{item.priceText}}</text></view>
+          <text class="old" wx:if="{{item.oldText}}">¥{{item.oldText}}</text>
+          <view class="add" catchtap="quickAdd" data-item="{{item}}">＋</view>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <view class="foot">{{s.homeFooter}}</view>
+
+  <privacy-popup show="{{showPrivacy}}" scene="浏览与下单"
+                 bind:agree="onPrivacyAgree" bind:disagree="onPrivacyDisagree" />
+</view>
+

@@ -1,0 +1,22 @@
+<view class="doc">
+  <view class="doc-hd">
+    <view class="t">用户服务协议</view>
+    <view class="s">版本 {{meta.version}} · 更新日期 {{meta.updatedAt}} · 生效日期 {{meta.effectiveAt}}</view>
+  </view>
+
+  <view class="doc-note">
+    “{{meta.appName}}”微信小程序由{{meta.operator}}运营。本协议约定你使用本小程序服务的权利与义务，其中涉及个人信息处理的条款与《隐私政策》共同构成完整约定，请仔细阅读。
+  </view>
+
+  <view class="sec">
+    <view class="h">导言</view>
+    <view class="p">感谢你使用{{meta.appName}}。在你填写收货信息、提交订单前，请务必审慎阅读本协议全部条款，特别是以加粗或提示方式标明的免除或限制责任的条款。如你对条款有疑问，可通过文末联系方式咨询。</view>
+  </view>
+
+  <view class="sec" wx:for="{{sections}}" wx:key="h">
+    <view class="h">{{item.h}}</view>
+    <view class="p" wx:for="{{item.ps}}" wx:for-item="p" wx:key="*this">{{p}}</view>
+  </view>
+
+  <view class="doc-ft">相关文件：<text style="color:#2F6FED" bindtap="openPrivacy">《隐私政策》</text></view>
+</view>

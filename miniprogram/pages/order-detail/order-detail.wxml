@@ -1,0 +1,109 @@
+<view class="page">
+  <view class="loading" wx:if="{{loading}}">
+    <text class="spin">⏳</text>
+    <text class="tx">正在加载订单…</text>
+  </view>
+
+  <view class="empty" wx:elif="{{error}}">
+    <text class="em">🧾</text>
+    <text class="tx">{{error}}</text>
+    <button class="btn btn-primary ebtn" bindtap="goOrders">查看我的订单</button>
+    <button class="btn btn-ghost ebtn" bindtap="goHome">返回首页</button>
+  </view>
+
+  <block wx:else>
+    <view class="hero {{order.status}}">
+      <view class="hs">{{order.statusText}}</view>
+      <view class="hsub">{{statusHint}}</view>
+    </view>
+
+    <view class="card addr" wx:if="{{order.address}}">
+      <text class="addr-ic">📍</text>
+      <view class="addr-bd">
+        <view class="an">{{order.address.name}}<text class="ap">{{order.address.phone}}</text></view>
+        <view class="at">{{order.address.text}}</view>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="ctitle">🏪 {{s.ordersStore}}</view>
+      <view class="oi" wx:for="{{order.items}}" wx:key="id">
+        <view class="thumb th" style="background:{{item.bg}}">
+          <image wx:if="{{item.image}}" src="{{item.image}}" mode="aspectFill"></image>
+          <text wx:else class="em">{{item.em}}</text>
+        </view>
+        <view class="bd">
+          <view class="nm">{{item.name}}</view>
+          <view class="sp">编号 {{item.id}}</view>
+        </view>
+        <view class="pr">¥{{item.priceText}}<text>×{{item.count}}</text></view>
+      </view>
+      <view class="sum">
+        <view class="srow"><text>商品合计</text><text>¥{{order.goodsText}}</text></view>
+        <view class="srow" wx:if="{{order.feeText}}"><text>运费</text><text>¥{{order.feeText}}</text></view>
+        <view class="srow dsc" wx:if="{{order.discountText}}"><text>优惠</text><text>-¥{{order.discountText}}</text></view>
+        <view class="srow total"><text>实付款（共 {{order.count}} 件）</text><text>¥{{order.totalText}}</text></view>
+      </view>
+    </view>
+
+    <view class="card info">
+      <view class="irow">
+        <text class="k">订单编号</text>
+        <text class="v">{{order.id}}<text class="cp" bindtap="copyId">复制</text></text>
+      </view>
+      <view class="irow"><text class="k">下单时间</text><text class="v">{{order.createdAt}}</text></view>
+      <view class="irow" wx:if="{{order.paidAt}}"><text class="k">支付时间</text><text class="v">{{order.paidAt}}</text></view>
+      <view class="irow" wx:if="{{order.shippedAt}}"><text class="k">发货时间</text><text class="v">{{order.shippedAt}}</text></view>
+      <view class="irow" wx:if="{{order.shippingNo}}"><text class="k">快递单号</text><text class="v">{{order.shippingNo}}</text></view>
+      <view class="irow" wx:if="{{order.remark}}"><text class="k">买家留言</text><text class="v">{{order.remark}}</text></view>
+      <view class="irow link" bindtap="goOrders"><text class="k">全部订单</text><text class="v">查看 ›</text></view>
+    </view>
+
+    <view class="card info refund" wx:if="{{order.refund}}">
+      <view class="ctitle">↩️ 退款信息</view>
+      <view class="irow"><text class="k">退款状态</text><text class="v rf-{{order.refund.state}}">{{order.refund.stateText}}</text></view>
+      <view class="irow"><text class="k">退款金额</text><text class="v">¥{{order.refund.amountText}}</text></view>
+      <view class="irow"><text class="k">退款方式</text><text class="v">{{order.refund.channelText}}</text></view>
+      <view class="irow"><text class="k">退款原因</text><text class="v">{{order.refund.reason}}</text></view>
+      <view class="irow" wx:if="{{order.refund.note}}"><text class="k">商家说明</text><text class="v">{{order.refund.note}}</text></view>
+      <view class="irow" wx:if="{{order.refund.appliedAt}}"><text class="k">申请时间</text><text class="v">{{order.refund.appliedAt}}</text></view>
+      <view class="irow" wx:if="{{order.refund.refundedAt}}"><text class="k">退款时间</text><text class="v">{{order.refund.refundedAt}}</text></view>
+    </view>
+
+    <view class="bar">
+      <block wx:if="{{order.status == 'pending'}}">
+        <button class="btn btn-ghost bar-btn" bindtap="cancel">取消订单</button>
+        <button class="btn btn-primary bar-btn" bindtap="pay">去付款</button>
+      </block>
+      <block wx:elif="{{order.status == 'refunding'}}">
+        <button class="btn btn-ghost bar-btn" open-type="contact" session-from="order-detail" bindcontact="noop">联系商家</button>
+        <button class="btn btn-primary bar-btn" bindtap="refresh">刷新进度</button>
+      </block>
+      <block wx:elif="{{order.status == 'paid'}}">
+        <button class="btn btn-ghost bar-btn" wx:if="{{order.refundable}}" bindtap="refund">申请退款</button>
+        <button class="btn btn-ghost bar-btn" open-type="contact" session-from="order-detail" bindcontact="noop">联系商家</button>
+        <button class="btn btn-primary bar-btn" bindtap="remind">提醒发货</button>
+      </block>
+      <block wx:elif="{{order.status == 'shipped'}}">
+        <button class="btn btn-ghost bar-btn" wx:if="{{order.refundable}}" bindtap="refund">申请退款</button>
+        <button class="btn btn-ghost bar-btn" bindtap="logistics">查看物流</button>
+        <button class="btn btn-primary bar-btn" bindtap="confirm">确认收货</button>
+      </block>
+      <block wx:elif="{{order.status == 'done'}}">
+        <button class="btn btn-ghost bar-btn" wx:if="{{order.refundable}}" bindtap="refund">申请退款</button>
+        <button class="btn btn-ghost bar-btn" bindtap="again">再次购买</button>
+        <button class="btn btn-ghost bar-btn" wx:if="{{order.reviewed}}" disabled>已评价</button>
+        <button class="btn btn-ghost bar-btn" wx:else bindtap="review">评价</button>
+        <button class="btn btn-primary bar-btn" bindtap="logistics">查看物流</button>
+      </block>
+      <block wx:elif="{{order.status == 'refunded'}}">
+        <button class="btn btn-ghost bar-btn" bindtap="again">再次购买</button>
+        <button class="btn btn-primary bar-btn" open-type="contact" session-from="order-detail" bindcontact="noop">联系商家</button>
+      </block>
+      <block wx:else>
+        <button class="btn btn-ghost bar-btn" bindtap="again">重新下单</button>
+        <button class="btn btn-primary bar-btn" bindtap="goHome">去逛逛</button>
+      </block>
+    </view>
+  </block>
+</view>

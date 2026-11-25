@@ -1,0 +1,25 @@
+[Unit]
+Description=WuJin demonstration backend
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=wujin
+Group=wujin
+WorkingDirectory=/opt/wujin/app
+Environment=NODE_ENV=production
+EnvironmentFile=/etc/wujin/wujin.env
+ExecStart=/usr/bin/node /opt/wujin/app/server/index.js
+Restart=on-failure
+RestartSec=5s
+StateDirectory=wujin
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+
+[Install]
+WantedBy=multi-user.target

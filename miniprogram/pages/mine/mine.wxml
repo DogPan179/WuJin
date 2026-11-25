@@ -1,0 +1,43 @@
+<view class="page">
+  <view class="mine-head">
+    <view class="av">👤</view>
+    <view class="bd">
+      <view class="p1">{{s.mineUserName}}</view>
+      <view class="p2">{{consentText}}</view>
+    </view>
+    <view class="gear" bindtap="settings">⚙️</view>
+  </view>
+
+  <view class="mine-card">
+    <view class="t">我的订单<text class="more" data-k="all" bindtap="goOrders">全部订单 ›</text></view>
+    <view class="ords">
+      <view class="ord-i" wx:for="{{entries}}" wx:key="k" data-k="{{item.k}}" bindtap="goOrders">
+        <text class="em">{{item.em}}</text>
+        <text class="lb">{{item.t}}</text>
+        <text class="bdg" wx:if="{{item.n}}">{{item.n > 99 ? '99+' : item.n}}</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="menu-card">
+    <view class="menu-i" bindtap="favorite"><text class="em">💛</text>我的收藏<text class="arr">›</text></view>
+    <view class="menu-i" bindtap="addr"><text class="em">📍</text>收货地址管理<text class="arr">›</text></view>
+    <view class="menu-i" bindtap="coupon"><text class="em">🎟️</text>优惠券<text class="tagm">{{couponText}} ›</text></view>
+    <view class="menu-i" bindtap="callService">
+      <text class="em">📞</text>客服电话<text class="tagm">{{servicePhone || '未配置'}} ›</text>
+    </view>
+    <view class="menu-i" bindtap="about"><text class="em">ℹ️</text>{{s.mineAboutTitle}}<text class="arr">›</text></view>
+  </view>
+
+  <view class="menu-card">
+    <view class="menu-i" bindtap="settings"><text class="em">⚙️</text>设置<text class="arr">›</text></view>
+    <view class="menu-i" bindtap="agreement"><text class="em">📄</text>用户服务协议<text class="arr">›</text></view>
+    <view class="menu-i" bindtap="privacyDoc"><text class="em">🛡️</text>隐私政策<text class="arr">›</text></view>
+    <view class="menu-i" bindtap="personalData"><text class="em">🗂️</text>个人信息管理<text class="arr">›</text></view>
+  </view>
+
+  <view class="ver">{{s.mineVersion}}</view>
+
+  <privacy-popup show="{{showPrivacy}}" scene="收货地址管理"
+                 bind:agree="onPrivacyAgree" bind:disagree="onPrivacyDisagree" />
+</view>

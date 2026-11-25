@@ -1,0 +1,39 @@
+/* 首页 */
+.brand-head { background: linear-gradient(135deg, #FF9A3D 0%, #FF7A1A 55%, #E86A05 100%); padding: 8rpx 32rpx 36rpx; }
+.brand-title { display: flex; align-items: center; gap: 16rpx; color: #fff; font-size: 36rpx; font-weight: 700; padding: 8rpx 4rpx 24rpx; }
+.brand-title .logo { width: 52rpx; height: 52rpx; background: #fff; border-radius: 16rpx; display: flex; align-items: center; justify-content: center; font-size: 30rpx; }
+.brand-title .logo-img { object-fit: cover; }
+.brand-title .mini { margin-left: auto; font-size: 22rpx; background: rgba(255,255,255,.22); border-radius: 20rpx; padding: 6rpx 18rpx; font-weight: 500; }
+.searchbar { height: 76rpx; background: #fff; border-radius: 38rpx; display: flex; align-items: center; padding: 0 28rpx; gap: 14rpx; }
+.searchbar .ic { font-size: 26rpx; }
+.searchbar .ph { color: #9AA1AC; font-size: 26rpx; }
+
+.banner { margin: 24rpx 32rpx 0; background: linear-gradient(100deg, #2B2F36 0%, #3A4049 70%, #4A3416 100%); border-radius: 24rpx; padding: 26rpx 28rpx; display: flex; align-items: center; color: #fff; }
+.banner .em { font-size: 64rpx; margin-right: 22rpx; }
+.banner .banner-img { width: 96rpx; height: 96rpx; border-radius: 18rpx; margin-right: 22rpx; flex-shrink: 0; }
+.banner .h { font-size: 30rpx; font-weight: 700; }
+.banner .s { font-size: 21rpx; color: #E8D9C0; margin-top: 8rpx; }
+.banner .cta { margin-left: auto; background: linear-gradient(135deg, #FF9A3D, #E86A05); font-size: 21rpx; padding: 12rpx 22rpx; border-radius: 26rpx; font-weight: 600; white-space: nowrap; }
+
+.grid8 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 28rpx 12rpx; background: #fff; margin: 24rpx 32rpx 0; border-radius: 24rpx; padding: 30rpx 16rpx; }
+.g8 { display: flex; flex-direction: column; align-items: center; gap: 12rpx; font-size: 22rpx; color: #1A1D21; }
+.g8i { width: 88rpx; height: 88rpx; border-radius: 28rpx; display: flex; align-items: center; justify-content: center; font-size: 44rpx; }
+
+.floor { display: flex; align-items: center; justify-content: space-between; margin: 32rpx 32rpx 20rpx; }
+.floor .ft { position: relative; padding-left: 20rpx; font-size: 34rpx; font-weight: 700; }
+.floor .ft::before { content: ""; position: absolute; left: 0; top: 6rpx; bottom: 6rpx; width: 8rpx; border-radius: 4rpx; background: #FF7A1A; }
+.floor .more { font-size: 24rpx; color: #9AA1AC; }
+
+.goods-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20rpx; margin: 0 32rpx; }
+.gcard { background: #fff; border-radius: 24rpx; overflow: hidden; }
+.gthumb { height: 260rpx; border-radius: 0; position: relative; }
+.gthumb .promo { position: absolute; top: 16rpx; left: 16rpx; background: #E5484D; color: #fff; font-size: 20rpx; padding: 4rpx 14rpx; border-radius: 16rpx; }
+.gi { padding: 18rpx 20rpx 24rpx; }
+.gi .nm { font-size: 26rpx; line-height: 1.45; height: 76rpx; overflow: hidden; font-weight: 500; }
+.gi .tags { margin-top: 12rpx; height: 34rpx; }
+.pr { display: flex; align-items: flex-end; margin-top: 16rpx; }
+.pr .old { color: #9AA1AC; font-size: 22rpx; text-decoration: line-through; margin-left: 12rpx; margin-bottom: 4rpx; }
+.add { margin-left: auto; width: 52rpx; height: 52rpx; border-radius: 50%; background: linear-gradient(135deg, #FF9A3D, #E86A05); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 34rpx; font-weight: 700; }
+
+.foot { text-align: center; color: #C4C9D1; font-size: 22rpx; padding: 40rpx 0 48rpx; }
+

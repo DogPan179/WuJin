@@ -1,0 +1,34 @@
+<view class="page">
+  <view class="loading" wx:if="{{loading}}">
+    <text class="spin">⏳</text>
+    <text class="tx">正在加载收藏…</text>
+  </view>
+
+  <block wx:elif="{{list.length}}">
+    <view class="fav" wx:for="{{list}}" wx:key="goodsId">
+      <view class="thumb fthumb" style="background:{{item.bg}}" data-id="{{item.goodsId}}" data-off="{{item.off ? 1 : 0}}" bindtap="goGoods">
+        <image wx:if="{{item.image}}" src="{{item.image}}" mode="aspectFill"></image>
+        <text wx:else class="em">{{item.em}}</text>
+      </view>
+      <view class="bd">
+        <view class="nm {{item.off ? 'nm-off' : ''}}" data-id="{{item.goodsId}}" data-off="{{item.off ? 1 : 0}}" bindtap="goGoods">{{item.name}}</view>
+        <view class="time" wx:if="{{item.at}}">收藏于 {{item.at}}</view>
+        <view class="row">
+          <view class="price" wx:if="{{!item.off}}"><text class="y">¥</text><text class="n">{{item.priceText}}</text></view>
+          <text class="off" wx:else>已下架</text>
+          <view class="btns">
+            <button class="fbtn" data-id="{{item.goodsId}}" bindtap="unfav">取消收藏</button>
+            <button class="fbtn pri" wx:if="{{!item.off}}" data-id="{{item.goodsId}}" data-off="0" bindtap="goGoods">去看看</button>
+          </view>
+        </view>
+      </view>
+    </view>
+    <view class="foot">{{s.homeFooter}}</view>
+  </block>
+
+  <view class="empty" wx:else>
+    <text class="em">💛</text>
+    <view class="tx">还没有收藏任何商品</view>
+    <button class="btn btn-primary ebtn" bindtap="goHome">去逛逛</button>
+  </view>
+</view>

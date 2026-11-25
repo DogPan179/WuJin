@@ -1,0 +1,46 @@
+{
+  "description": "五金商城小程序（WuJin Mall）",
+  "packOptions": {
+    "ignore": [
+      {
+        "type": "folder",
+        "value": ".tmp"
+      },
+      {
+        "type": "folder",
+        "value": "tests"
+      },
+      {
+        "type": "folder",
+        "value": "docs"
+      },
+      {
+        "type": "folder",
+        "value": "server"
+      },
+      {
+        "type": "folder",
+        "value": "admin"
+      },
+      {
+        "type": "folder",
+        "value": "deploy"
+      }
+    ],
+    "include": []
+  },
+  "setting": {
+    "urlCheck": false,
+    "es6": true,
+    "enhance": true,
+    "postcss": true,
+    "minified": true,
+    "compileHotReLoad": true
+  },
+  "compileType": "miniprogram",
+  "appid": "wxbdb8e63378f35c21",
+  "projectname": "hardware-mall",
+  "miniprogramRoot": "miniprogram/",
+  "condition": {},
+  "isGameTourist": false
+}

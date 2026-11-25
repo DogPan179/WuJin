@@ -1,0 +1,51 @@
+<view class="page">
+  <view class="cat-body">
+    <scroll-view scroll-y class="left">
+      <view class="li {{activeKey === item.key ? 'on' : ''}}" wx:for="{{cats}}" wx:key="id"
+            data-key="{{item.key}}" bindtap="pickCat">{{item.name}}</view>
+      <view class="left-pad"></view>
+    </scroll-view>
+
+    <scroll-view scroll-y class="right">
+      <view class="rbanner" style="background: linear-gradient(100deg, {{activeBg}}, #FFE0C2);">
+        <view class="rb">
+          <view class="rt">{{activeName}}</view>
+          <view class="rs">{{s.categoryBannerSubtitle}}</view>
+        </view>
+        <image wx:if="{{s.categoryBannerImage}}" class="rb-img" src="{{s.categoryBannerImage}}" mode="aspectFill"></image>
+        <text wx:else class="em">{{activeIcon}}</text>
+      </view>
+
+      <view class="chips" wx:if="{{chips.length > 1}}">
+        <view class="chip {{activeChip === item ? 'on' : ''}}" wx:for="{{chips}}" wx:key="*this"
+              data-t="{{item}}" bindtap="pickChip">{{item === '全部' ? s.categoryAllChip : item}}</view>
+      </view>
+
+      <view class="goods-grid" wx:if="{{goods.length}}">
+        <view class="gcard" wx:for="{{goods}}" wx:key="id" data-id="{{item.id}}" bindtap="goGoods">
+          <view class="thumb gthumb" style="background:{{item.bg}}">
+            <image wx:if="{{item.image}}" src="{{item.image}}" mode="aspectFill"></image>
+            <text wx:else class="em">{{item.em}}</text>
+          </view>
+          <view class="gi">
+            <view class="nm">{{item.name}}</view>
+            <view class="tags">
+              <text wx:for="{{item.tags}}" wx:for-item="t" wx:key="*this" class="tag {{index % 2 ? 'tag-b' : 'tag-o'}}">{{t}}</text>
+            </view>
+            <view class="pr">
+              <view class="price"><text class="y">¥</text><text class="n">{{item.priceText}}</text></view>
+              <text class="old" wx:if="{{item.oldText}}">¥{{item.oldText}}</text>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <view class="empty" wx:else>
+        <text class="em">📦</text>
+        <text class="tx">{{s.categoryEmptyText}}</text>
+      </view>
+      <view class="right-pad"></view>
+    </scroll-view>
+  </view>
+</view>
+

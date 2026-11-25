@@ -1,0 +1,5 @@
+{
+  "desc": "五金商城 sitemap",
+  "rules": [ { "action": "allow", "page": "*" } ]
+}
+

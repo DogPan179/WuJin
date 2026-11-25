@@ -1,0 +1,47 @@
+<view class="page">
+  <view class="ctabs">
+    <view class="ctab {{tab === item.k ? 'on' : ''}}" wx:for="{{tabs}}" wx:key="k" data-k="{{item.k}}" bindtap="switchTab">
+      <text>{{item.t}}</text>
+      <text class="num" wx:if="{{counts[item.k] > 0}}">{{counts[item.k]}}</text>
+    </view>
+  </view>
+
+  <view class="loading" wx:if="{{loading}}">
+    <text class="spin">⏳</text>
+    <text class="tx">正在加载优惠券…</text>
+  </view>
+
+  <block wx:elif="{{shown.length}}">
+    <view class="cp" wx:for="{{shown}}" wx:key="id">
+      <view class="face {{item.status === 'used' || item.status === 'expired' || item.soldOut ? 'off' : ''}}">
+        <text class="big">{{item.faceText}}</text>
+        <text class="sub">{{item.ruleText}}</text>
+      </view>
+      <view class="bd">
+        <view class="t">{{item.title}}</view>
+        <view class="d" wx:if="{{item.description}}">{{item.description}}</view>
+        <view class="v">{{item.validity}}</view>
+        <view class="v" wx:if="{{item.leftText && tab === 'claim'}}">{{item.leftText}}</view>
+        <view class="v" wx:if="{{item.usedAt}}">使用时间：{{item.usedAt}}</view>
+      </view>
+      <view class="act">
+        <block wx:if="{{tab === 'claim'}}">
+          <button class="cbtn" wx:if="{{!item.done && !item.soldOut}}" data-id="{{item.id}}" data-done="{{0}}" data-sold="{{0}}" bindtap="claim">立即领取</button>
+          <text class="stat" wx:elif="{{item.done}}">已领取</text>
+          <text class="stat" wx:else>已领完</text>
+        </block>
+        <block wx:else>
+          <text class="stat {{item.status === 'unused' ? '' : 'dim'}}">{{item.status === 'unused' ? '未使用' : (item.status === 'used' ? '已使用' : '已过期')}}</text>
+          <button class="cbtn ghost" wx:if="{{item.status === 'unused'}}" bindtap="useNow">去使用</button>
+        </block>
+      </view>
+    </view>
+    <view class="foot">{{s.homeFooter}}</view>
+  </block>
+
+  <view class="empty" wx:else>
+    <text class="em">🎟️</text>
+    <view class="tx">{{emptyText}}</view>
+    <button class="btn btn-primary ebtn" wx:if="{{tab !== 'claim'}}" data-k="claim" bindtap="switchTab">去领券中心</button>
+  </view>
+</view>
