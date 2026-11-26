@@ -3,3 +3,6 @@
 /data/db.json
 /data/uploads/
 /project.private.config.json
+/.tmp/
+node_modules/
+*.log
