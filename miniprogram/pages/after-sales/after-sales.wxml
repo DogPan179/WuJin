@@ -1,0 +1,51 @@
+<view class="page">
+  <view class="tabs">
+    <view class="tab {{group === item.key ? 'on' : ''}}" wx:for="{{groups}}" wx:key="key" data-k="{{item.key}}" bindtap="pickGroup">{{item.name}}</view>
+  </view>
+
+  <view class="loading" wx:if="{{loading}}"><text class="tx">正在加载售后记录…</text></view>
+
+  <view class="empty" wx:elif="{{error}}">
+    <text class="em">⚠️</text>
+    <view class="tx">{{error}}</view>
+  </view>
+
+  <block wx:else>
+    <view class="as" wx:for="{{shown}}" wx:key="orderId">
+      <view class="ah" bindtap="openOrder" data-id="{{item.orderId}}">
+        <text class="no">订单 {{item.orderId}}</text>
+        <text class="st {{item.tone}}">{{item.stateText}}</text>
+      </view>
+      <view class="ab" bindtap="openOrder" data-id="{{item.orderId}}">
+        <view class="thumb">
+          <image wx:if="{{item.itemThumb}}" src="{{item.itemThumb}}" mode="aspectFill"></image>
+          <text wx:else class="em">📦</text>
+        </view>
+        <view class="bd">
+          <view class="nm">{{item.itemTitle || '订单商品'}}</view>
+          <view class="meta">{{item.typeText}} · 共{{item.itemCount}}件</view>
+          <view class="rs">原因：{{item.reason}}</view>
+        </view>
+        <view class="amt">
+          <text class="lb">{{item.amount > 0 ? '退款' : '售后'}}</text>
+          <text class="v">{{item.amount > 0 ? '¥' + item.amountText : item.typeText}}</text>
+        </view>
+      </view>
+      <view class="af">
+        <text class="time">{{item.appliedAt || ''}}</text>
+        <view class="btns">
+          <button class="obtn" wx:if="{{item.canReturn}}" data-id="{{item.orderId}}" bindtap="returnBack">填写寄回单号</button>
+          <button class="obtn" wx:if="{{item.canCancel}}" data-id="{{item.orderId}}" bindtap="cancel">取消申请</button>
+          <button class="obtn" data-id="{{item.orderId}}" bindtap="openOrder">查看订单</button>
+        </view>
+      </view>
+    </view>
+
+    <view class="empty" wx:if="{{!shown.length}}">
+      <text class="em">🧾</text>
+      <view class="tx">暂无售后记录</view>
+      <view class="etx">在订单详情里点「申请售后」，可提交仅退款、退货退款、换货或补寄</view>
+      <button class="gbtn" bindtap="goShopping">去逛逛</button>
+    </view>
+  </block>
+</view>

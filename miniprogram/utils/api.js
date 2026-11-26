@@ -10,6 +10,21 @@ const STATUS_TEXT = {
 /* 退款原因（与后台处理口径一致，提交时必选其一） */
 const REFUND_REASONS = ['商品与描述不符', '少件/漏发', '商品破损', '尺寸/型号拍错', '不想要了', '其他原因'];
 
+/* 售后类型：refund 仅退款 / return 退货退款 / exchange 换货 / reship 补寄 */
+const AFTER_SALE_TYPES = [
+  { key: 'refund', name: '仅退款', tip: '未收到货或不需退回商品，退款原路返回' },
+  { key: 'return', name: '退货退款', tip: '需要先把商品寄回，商家收到后退款' },
+  { key: 'exchange', name: '换货', tip: '需要先把商品寄回，商家收到后重新发货' },
+  { key: 'reship', name: '补寄', tip: '少件或漏发，商家补发缺少的商品' }
+];
+
+/* 售后单状态文案（服务端 refundView.stateText 同口径） */
+const AFTER_SALE_STATE_TEXT = {
+  applied: '待商家处理', returning: '待买家寄回', received: '待商家处理',
+  processing: '退款处理中', success: '售后完成', rejected: '商家已拒绝',
+  failed: '退款失败', cancelled: '售后已取消'
+};
+
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
 function request(path, data, method, token) {
@@ -268,17 +283,30 @@ function getLogistics(id) {
     .then(data => Object.assign({ company: '', no: '', traces: [], updatedAt: '' }, data || {}));
 }
 
-/* 申请退款（全额）：待发货 / 待收货 / 确认收货 7 天内可提交，商家同意后微信原路退回 */
-function applyRefund(id, payload) {
+/* 相对路径化：上传拿到的是绝对地址，回传时还原成 /uploads/ 相对路径（服务端两种都认） */
+function toRelativeImage(v) {
+  const s = typeof v === 'string' ? v : '';
+  const base = config.apiBase + '/uploads/';
+  return s.indexOf(base) === 0 ? s.slice(config.apiBase.length) : s;
+}
+
+const afterSaleTypeName = key => {
+  const hit = AFTER_SALE_TYPES.find(t => t.key === key);
+  return hit ? hit.name : '仅退款';
+};
+
+/* 申请售后（整单全额）：待发货 / 待收货 / 确认收货 7 天内可提交
+ * payload = { type, reason, note, images }，type 缺省 refund（仅退款）
+ */
+function applyAfterSale(id, payload) {
   const body = payload || {};
+  const type = body.type || 'refund';
   const reason = String(body.reason || '').trim().slice(0, 60);
   const note = String(body.note || '').trim().slice(0, 200);
-  const images = (Array.isArray(body.images) ? body.images : []).slice(0, 6).map(v => {
-    const s = typeof v === 'string' ? v : '';
-    const base = config.apiBase + '/uploads/';
-    return s.indexOf(base) === 0 ? s.slice(config.apiBase.length) : s;
-  }).filter(Boolean);
+  const images = (Array.isArray(body.images) ? body.images : []).slice(0, 6).map(toRelativeImage).filter(Boolean);
+  if (!AFTER_SALE_TYPES.some(t => t.key === type)) return Promise.reject(new Error('请选择售后类型'));
   if (!reason) return Promise.reject(new Error('请选择退款原因'));
+  const moneyType = type === 'refund' || type === 'return';
   if (config.useMock) {
     const orders = localOrders();
     const o = orders.find(x => x.id === id);
@@ -288,14 +316,64 @@ function applyRefund(id, payload) {
     if (o.status === 'refunded') return Promise.reject(new Error('该订单已退款完成'));
     o.refundCount = (o.refundCount || 0) + 1;
     o.refund = {
-      state: 'applied', outRefundNo: o.id + 'R' + o.refundCount, from: o.status,
-      amount: o.total, reason, note, images, appliedAt: now, channel: 'wechat'
+      type, typeText: afterSaleTypeName(type), returnNeeded: type === 'return' || type === 'exchange',
+      state: 'applied', stateText: AFTER_SALE_STATE_TEXT.applied,
+      outRefundNo: o.id + 'R' + o.refundCount, from: o.status,
+      amount: moneyType ? o.total : 0, reason, note, images, appliedAt: now, channel: 'wechat'
     };
     o.status = 'refunding';
     saveLocalOrders(orders);
     return Promise.resolve(o);
   }
-  return customerRequest('/api/orders/' + encodeURIComponent(id) + '/refund', { reason, note, images }, 'POST');
+  return customerRequest('/api/orders/' + encodeURIComponent(id) + '/refund', { type, reason, note, images }, 'POST');
+}
+
+/* 兼容旧调用：applyRefund(id, { reason, note, images }) === 申请「仅退款」 */
+function applyRefund(id, payload) {
+  return applyAfterSale(id, Object.assign({ type: 'refund' }, payload || {}));
+}
+
+/* 售后单后续动作：买家 cancel 取消 / return 填写寄回单号 */
+function afterSaleAction(id, action, data) {
+  const body = Object.assign({ action }, data || {});
+  if (config.useMock) {
+    const orders = localOrders();
+    const o = orders.find(x => x.id === id);
+    if (!o || !o.refund) return Promise.reject(new Error('该订单没有售后申请'));
+    const now = new Date().toISOString().slice(0, 19).replace('T', ' ');
+    if (action === 'cancel') {
+      o.refund.state = 'cancelled';
+      o.refund.stateText = AFTER_SALE_STATE_TEXT.cancelled;
+      o.status = o.refund.from || 'paid';
+    } else if (action === 'return') {
+      o.refund.returnCompany = String(body.company || '');
+      o.refund.returnNo = String(body.no || '');
+      o.refund.returnAt = now;
+      o.refund.state = 'received';
+      o.refund.stateText = AFTER_SALE_STATE_TEXT.received;
+    }
+    saveLocalOrders(orders);
+    return Promise.resolve(o);
+  }
+  return customerRequest('/api/orders/' + encodeURIComponent(id) + '/aftersale', body, 'POST');
+}
+
+/* 我的售后记录（按申请时间倒序，最多 100 条） */
+function listAfterSales(state) {
+  if (config.useMock) {
+    const rows = localOrders().filter(o => o.refund).map(o => Object.assign({
+      orderId: o.id, orderStatus: o.status, total: o.total,
+      itemTitle: (o.items && o.items[0] && o.items[0].name) || '',
+      itemThumb: (o.items && o.items[0] && o.items[0].image) || '',
+      itemCount: (o.items || []).reduce((s, it) => s + (Number(it.count) || 0), 0)
+    }, o.refund));
+    return Promise.resolve(rows);
+  }
+  const q = state ? '?state=' + encodeURIComponent(state) : '';
+  return customerRequest('/api/my/after-sales' + q).then(list => (list || []).map(r => Object.assign({}, r, {
+    itemThumb: imageUrl(r.itemThumb),
+    images: (r.images || []).map(imageUrl).filter(Boolean)
+  })));
 }
 
 /* ---------- 收货地址（服务端地址簿，默认地址排最前） ---------- */
@@ -500,9 +578,9 @@ function logout() {
 
 module.exports = {
   getPayMode,
-  STATUS_TEXT, REFUND_REASONS, getCategories, getGoods, getGoodsById,
+  STATUS_TEXT, REFUND_REASONS, AFTER_SALE_TYPES, AFTER_SALE_STATE_TEXT, getCategories, getGoods, getGoodsById,
   createOrder, getOrders, getMyOrder, payOrder, waitForPaid, cancelOrder, confirmOrder,
-  remindShip, getLogistics, applyRefund,
+  remindShip, getLogistics, applyRefund, applyAfterSale, afterSaleAction, listAfterSales,
   listAddresses, saveAddress, removeAddress, setDefaultAddress,
   listFavorites, addFavorite, removeFavorite,
   getGoodsReviews, submitReview,

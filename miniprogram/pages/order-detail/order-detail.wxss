@@ -41,11 +41,12 @@
 .info .irow .cp { color: #E86A05; margin-left: 16rpx; }
 .info .irow.link .v { color: #E86A05; }
 
-/* 退款信息：状态色跟随 refund.state */
+/* 售后信息：状态色跟随 refund.state */
 .refund .ctitle { color: #C77700; }
-.refund .irow .v.rf-applied, .refund .irow .v.rf-processing { color: #C77700; }
+.refund .irow .v.rf-applied, .refund .irow .v.rf-returning, .refund .irow .v.rf-received,
+.refund .irow .v.rf-processing { color: #C77700; }
 .refund .irow .v.rf-success { color: #16A34A; }
-.refund .irow .v.rf-rejected, .refund .irow .v.rf-failed { color: #E23D3D; }
+.refund .irow .v.rf-rejected, .refund .irow .v.rf-failed, .refund .irow .v.rf-cancelled { color: #E23D3D; }
 
 .refund-imgs { display: flex; flex-wrap: wrap; gap: 12rpx; justify-content: flex-end; margin-top: 8rpx; }
 .rf-img { width: 110rpx; height: 110rpx; border-radius: 8rpx; background: #f2f4f7; }

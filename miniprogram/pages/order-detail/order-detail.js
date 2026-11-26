@@ -1,5 +1,6 @@
 const api = require('../../utils/api');
 const site = require('../../utils/site');
+const after = require('../../utils/aftersale');
 const money = n => Number(n || 0).toFixed(2);
 
 // 微信订单中心/账单跳过来时参数可能已被编码，安全解码
@@ -13,19 +14,13 @@ const HINTS = {
   paid: '商家将在 48 小时内发货',
   shipped: '商品已发出，请注意查收',
   done: '订单已完成，感谢你的支持',
-  refunding: '退款申请已提交，商家审核后原路退回',
-  refunded: '退款已完成，款项将按原支付方式退回',
+  refunding: '售后申请已提交，商家会尽快处理，可在下方查看进度',
+  refunded: '售后已完成，款项将按原支付方式退回',
   closed: '订单已取消'
 };
 
-// 退款单状态（服务端 refund.state）
-const REFUND_STATE_TEXT = {
-  applied: '待商家处理',
-  processing: '退款处理中',
-  success: '退款成功',
-  rejected: '商家已拒绝',
-  failed: '退款失败'
-};
+// 售后单状态（服务端 refund.state，与 api.AFTER_SALE_STATE_TEXT 同口径）
+const REFUND_STATE_TEXT = api.AFTER_SALE_STATE_TEXT;
 
 // 订单详情页：同时作为微信「订单管理-订单信息」登记的「小程序商品订单详情 path」落地页，
 // 录入值形如 pages/order-detail/order-detail?out_trade_no=${商品订单号}，
@@ -77,10 +72,15 @@ Page({
     const fee = Number(o.fee) || 0;
     const discount = Number(o.discount) || 0;
     const rf = o.refund && typeof o.refund === 'object' ? Object.assign({}, o.refund, {
-      stateText: REFUND_STATE_TEXT[o.refund.state] || '处理中',
+      typeText: o.refund.typeText || '仅退款',
+      returnNeeded: o.refund.returnNeeded === true,
+      stateText: REFUND_STATE_TEXT[o.refund.state] || o.refund.stateText || '处理中',
+      tone: after.tone(o.refund.state),
       amountText: money(o.refund.amount),
       channelText: o.refund.channel === 'offline' ? '商家线下退款' : '微信原路退回',
-      images: (o.refund.images || []).map(api.imageUrl)
+      images: (o.refund.images || []).map(api.imageUrl),
+      canReturn: o.refund.returnNeeded === true && o.refund.state === 'returning',
+      canCancel: after.canCancel(o.refund.state)
     }) : null;
     this.setData({
       loading: false,
@@ -96,7 +96,8 @@ Page({
         statusText: site.get('status.' + o.status) || api.STATUS_TEXT[o.status] || o.status,
         shippingNo: (o.shipping && o.shipping.no) || '',
         refund: rf,
-        refundable: o.refundable === true && (!rf || rf.state === 'rejected' || rf.state === 'failed')
+        refundable: (o.afterSaleOpen === true || o.refundable === true)
+          && (!rf || rf.state === 'rejected' || rf.state === 'failed' || rf.state === 'cancelled')
       })
     });
   },
@@ -104,21 +105,53 @@ Page({
   /* wxml 里不能直接绑定 load：load 的第一个参数会被当成 retried 事件对象 */
   refresh() { this.load(); },
 
-  /* 申请退款：跳转至申请页，由用户填写原因与上传图片 */
-  refund() {
+  /* 申请售后：跳转至申请页，由用户选类型、填原因并上传图片 */
+  refund(e) {
     const id = this.data.id;
     if (!id) return;
     const o = this.data.order;
     if (o && (o.status === 'refunding' || o.status === 'refunded')) {
-      wx.showToast({ title: '该订单已在退款流程中', icon: 'none' });
+      wx.showToast({ title: '该订单已在售后流程中', icon: 'none' });
       return;
     }
-    wx.navigateTo({ url: '/pages/refund-apply/refund-apply?id=' + encodeURIComponent(id) });
+    const type = (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.type) || '';
+    const q = '?id=' + encodeURIComponent(id) + (type ? '&type=' + encodeURIComponent(type) : '');
+    wx.navigateTo({ url: '/pages/refund-apply/refund-apply' + q });
   },
 
   previewRefundImage(e) {
     const src = e.currentTarget.dataset.src;
     wx.previewImage({ current: src, urls: this.data.order.refund.images });
+  },
+
+  /* 退货/换货：把商品寄回后填写快递公司与单号 */
+  returnBack() {
+    after.askReturnInfo(info => {
+      wx.showLoading({ title: '提交中', mask: true });
+      api.afterSaleAction(this.data.id, 'return', info).then(() => {
+        wx.hideLoading();
+        wx.showToast({ title: '已提交寄回信息', icon: 'success' });
+        this.load();
+      }).catch(err => {
+        wx.hideLoading();
+        wx.showToast({ title: (err && err.message) || '提交失败', icon: 'none' });
+      });
+    });
+  },
+
+  /* 取消售后申请：订单回到申请前状态 */
+  cancelAfterSale() {
+    wx.showModal({
+      title: '取消售后申请',
+      content: '取消后订单会恢复到申请前的状态，确定取消吗？',
+      success: res => {
+        if (!res.confirm) return;
+        api.afterSaleAction(this.data.id, 'cancel').then(() => {
+          wx.showToast({ title: '已取消申请', icon: 'success' });
+          this.load();
+        }).catch(err => wx.showToast({ title: (err && err.message) || '取消失败', icon: 'none' }));
+      }
+    });
   },
 
   pay() {

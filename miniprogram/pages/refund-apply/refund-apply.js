@@ -7,6 +7,9 @@ Page({
     loading: true,
     error: '',
     order: null,
+    types: api.AFTER_SALE_TYPES,
+    type: 'refund',
+    typeTip: '',
     reason: '',
     note: '',
     images: [],
@@ -20,7 +23,23 @@ Page({
       return;
     }
     this.setData({ id });
+    this.pickTypeByKey(opt.type || 'refund');
     this.load();
+  },
+
+  typeTipOf(key) {
+    const hit = api.AFTER_SALE_TYPES.find(t => t.key === key);
+    return hit ? hit.tip : '';
+  },
+
+  pickTypeByKey(key) {
+    const exists = api.AFTER_SALE_TYPES.some(t => t.key === key);
+    const type = exists ? key : 'refund';
+    this.setData({ type, typeTip: this.typeTipOf(type) });
+  },
+
+  pickType(e) {
+    this.pickTypeByKey(e.currentTarget.dataset.key);
   },
 
   load() {
@@ -96,7 +115,7 @@ Page({
 
   submit() {
     if (!this.data.reason) {
-      wx.showToast({ title: '请选择退款原因', icon: 'none' });
+      wx.showToast({ title: '请选择售后原因', icon: 'none' });
       return;
     }
     if (this.data.images.some(img => img.uploading)) {
@@ -106,12 +125,13 @@ Page({
 
     this.setData({ submitting: true });
     const payload = {
+      type: this.data.type,
       reason: this.data.reason,
       note: this.data.note,
       images: this.data.images.map(img => img.url)
     };
 
-    api.applyRefund(this.data.id, payload).then(() => {
+    api.applyAfterSale(this.data.id, payload).then(() => {
       this.setData({ submitting: false });
       wx.showToast({ title: '申请已提交', icon: 'success' });
       setTimeout(() => {

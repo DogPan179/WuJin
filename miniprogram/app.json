@@ -10,6 +10,7 @@
     "pages/orders/orders",
     "pages/order-detail/order-detail",
     "pages/refund-apply/refund-apply",
+    "pages/after-sales/after-sales",
     "pages/logistics/logistics",
     "pages/review-edit/review-edit",
     "pages/favorites/favorites",

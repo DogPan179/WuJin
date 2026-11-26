@@ -12,7 +12,7 @@
 
   <block wx:else>
     <view class="card order-info">
-      <view class="ctitle">退款商品</view>
+      <view class="ctitle">售后商品</view>
       <view class="oi" wx:for="{{order.items}}" wx:key="id">
         <view class="thumb th" style="background:{{item.bg}}">
           <image wx:if="{{item.image}}" src="{{item.image}}" mode="aspectFill"></image>
@@ -30,15 +30,25 @@
     </view>
 
     <view class="card refund-form">
+      <view class="type-section">
+        <view class="label">售后类型</view>
+        <view class="types">
+          <view class="type-chip {{type === item.key ? 'on' : ''}}" wx:for="{{types}}" wx:key="key" data-key="{{item.key}}" bindtap="pickType">
+            {{item.name}}
+          </view>
+        </view>
+        <view class="type-tip">{{typeTip}}</view>
+      </view>
+
       <view class="form-row" bindtap="pickReason">
-        <text class="label">退款原因</text>
-        <view class="value {{reason ? '' : 'ph'}}">{{reason || '请选择退款原因'}}</view>
+        <text class="label">售后原因</text>
+        <view class="value {{reason ? '' : 'ph'}}">{{reason || '请选择售后原因'}}</view>
         <text class="arr">›</text>
       </view>
 
       <view class="txa">
-        <text class="label">退款说明</text>
-        <textarea class="ta" value="{{note}}" maxlength="200" placeholder="选填，补充说明退款情况（200字内）" placeholder-class="ph" bindinput="onNote" auto-height></textarea>
+        <text class="label">问题说明</text>
+        <textarea class="ta" value="{{note}}" maxlength="200" placeholder="选填，补充说明具体情况（200字内）" placeholder-class="ph" bindinput="onNote" auto-height></textarea>
         <view class="cnt">{{note.length}}/200</view>
       </view>
 

@@ -30,35 +30,38 @@
       <text>{{item.createdAt}}</text>
       <text>共 {{item.count}} 件<text class="dsc" wx:if="{{item.discountText}}"> · 优惠 -¥{{item.discountText}}</text> · 实付 <b>¥{{item.totalText}}</b></text>
     </view>
+    <view class="rf" wx:if="{{item.refundText}}">↩️ {{item.refundText}}</view>
     <view class="of">
       <block wx:if="{{item.status == 'pending'}}">
         <button class="obtn" bindtap="cancel" data-o="{{item}}">取消订单</button>
         <button class="obtn pri" bindtap="pay" data-o="{{item}}">去付款</button>
       </block>
       <block wx:elif="{{item.status == 'paid'}}">
-        <button class="obtn" wx:if="{{item.refundable}}" bindtap="refund" data-o="{{item}}">申请退款</button>
+        <button class="obtn" wx:if="{{item.refundable}}" bindtap="refund" data-o="{{item}}">申请售后</button>
         <button class="obtn" bindtap="remind" data-o="{{item}}">提醒发货</button>
         <button class="obtn" open-type="contact" session-from="orders" bindcontact="noop">联系商家</button>
       </block>
       <block wx:elif="{{item.status == 'shipped'}}">
-        <button class="obtn" wx:if="{{item.refundable}}" bindtap="refund" data-o="{{item}}">申请退款</button>
+        <button class="obtn" wx:if="{{item.refundable}}" bindtap="refund" data-o="{{item}}">申请售后</button>
         <button class="obtn" bindtap="logistics" data-o="{{item}}">查看物流</button>
         <button class="obtn pri" bindtap="confirm" data-o="{{item}}">确认收货</button>
       </block>
       <block wx:elif="{{item.status == 'done'}}">
-        <button class="obtn" wx:if="{{item.refundable}}" bindtap="refund" data-o="{{item}}">申请退款</button>
+        <button class="obtn" wx:if="{{item.refundable}}" bindtap="refund" data-o="{{item}}">申请售后</button>
         <button class="obtn" bindtap="logistics" data-o="{{item}}">查看物流</button>
         <button class="obtn" wx:if="{{item.reviewed}}" disabled>已评价</button>
         <button class="obtn" wx:else bindtap="review" data-o="{{item}}">评价</button>
         <button class="obtn pri" bindtap="again" data-o="{{item}}">再次购买</button>
       </block>
       <block wx:elif="{{item.status == 'refunding'}}">
-        <button class="obtn" bindtap="openDetail" data-id="{{item.id}}">查看退款进度</button>
-        <button class="obtn pri" open-type="contact" session-from="orders" bindcontact="noop">联系商家</button>
+        <button class="obtn" bindtap="openDetail" data-id="{{item.id}}">售后进度</button>
+        <button class="obtn" open-type="contact" session-from="orders" bindcontact="noop">联系商家</button>
+        <button class="obtn pri" bindtap="afterSales">全部售后</button>
       </block>
       <block wx:elif="{{item.status == 'refunded'}}">
         <button class="obtn" bindtap="again" data-o="{{item}}">再次购买</button>
-        <button class="obtn pri" open-type="contact" session-from="orders" bindcontact="noop">联系商家</button>
+        <button class="obtn" open-type="contact" session-from="orders" bindcontact="noop">联系商家</button>
+        <button class="obtn pri" bindtap="afterSales">全部售后</button>
       </block>
       <block wx:else>
         <button class="obtn" bindtap="again" data-o="{{item}}">重新下单</button>

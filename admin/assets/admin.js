@@ -7,8 +7,17 @@ const adminImage = src => !USE_MOCK && src.startsWith('/uploads/') ? API + src :
 
 const STATUS = { pending: '待付款', paid: '待发货', shipped: '待收货', done: '已完成', refunding: '退款中', refunded: '已退款', closed: '已取消' };
 const PILL = { pending: 'y', paid: 'b', shipped: 'p', done: 'g', refunding: 'r', refunded: 'n', closed: 'n' };
-/* 退款单状态（订单 refund.state） */
-const REFUND_STATE = { applied: '待处理', processing: '退款处理中', success: '已退款', rejected: '已拒绝', failed: '退款失败' };
+/* 售后单状态（订单 refund.state）与类型（订单 refund.type） */
+const REFUND_STATE = {
+  applied: '待处理', returning: '待买家寄回', received: '待商家处理', processing: '退款处理中',
+  success: '售后完成', rejected: '已拒绝', failed: '退款失败', cancelled: '已取消'
+};
+const SALE_TYPE = { refund: '仅退款', return: '退货退款', exchange: '换货', reship: '补寄' };
+const NEED_RETURN = ['return', 'exchange'];
+const HAS_MONEY = ['refund', 'return'];
+const saleTypeOf = r => (r && SALE_TYPE[r.type] ? r.type : 'refund');
+const saleStateOf = r => (r && r.state ? r.state : '');
+const OPEN_STATES = ['applied', 'returning', 'received', 'processing'];
 const $ = id => document.getElementById(id);
 const money = n => Number(n || 0).toFixed(2);
 const fmtDay = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -686,12 +695,14 @@ function removeCat(id) {
 const OTABS = [
   { k: 'all', t: '全部' }, { k: 'pending', t: '待付款' }, { k: 'paid', t: '待发货' },
   { k: 'shipped', t: '待收货' }, { k: 'done', t: '已完成' },
-  { k: 'refunding', t: '退款中' }, { k: 'refunded', t: '已退款' }, { k: 'closed', t: '已取消' }
+  { k: 'refunding', t: '售后中' }, { k: 'refunded', t: '已退款' }, { k: 'closed', t: '已取消' },
+  { k: 'aftersale', t: '处理中售后' }
 ];
 function ordFiltered() {
   const kw = ($('oKw').value || '').trim().toLowerCase();
   let list = S.orders.slice();
-  if (S.oTab !== 'all') list = list.filter(o => o.status === S.oTab);
+  if (S.oTab === 'aftersale') list = list.filter(o => o.refund && OPEN_STATES.includes(saleStateOf(o.refund)));
+  else if (S.oTab !== 'all') list = list.filter(o => o.status === S.oTab);
   if (kw) list = list.filter(o =>
     String(o.id).toLowerCase().indexOf(kw) >= 0 ||
     (o.address && (o.address.name + o.address.phone).toLowerCase().indexOf(kw) >= 0));
@@ -700,6 +711,7 @@ function ordFiltered() {
 function renderOrders() {
   const counts = { all: S.orders.length };
   ['pending', 'paid', 'shipped', 'done', 'refunding', 'refunded', 'closed'].forEach(k => counts[k] = S.orders.filter(o => o.status === k).length);
+  counts.aftersale = S.orders.filter(o => o.refund && OPEN_STATES.includes(saleStateOf(o.refund))).length;
   $('ordTabs').innerHTML = OTABS.map(t =>
     '<span class="tab' + (S.oTab === t.k ? ' on' : '') + '" data-k="' + t.k + '" onclick="Admin.setOrdTab(\'' + t.k + '\')">' +
     t.t + ' ' + (counts[t.k] || 0) + '</span>').join('');
@@ -711,7 +723,7 @@ function renderOrders() {
   const pend = counts.pending + counts.paid + counts.refunding;
   $('badgeOrders').textContent = pend;
   $('ordSub').textContent = '今日新单 ' + S.orders.filter(o => o.day === fmtDay(new Date())).length +
-    ' · 待处理 ' + pend + (counts.refunding ? '（含退款 ' + counts.refunding + '）' : '');
+    ' · 待处理 ' + pend + (counts.aftersale ? '（含售后 ' + counts.aftersale + '）' : '');
 
   $('ordBody').innerHTML = rows.length ? rows.map(o => {
     const it = o.items && o.items[0] || { name: '—', count: 0, em: '📦', bg: '#F2F4F7' };
@@ -721,7 +733,7 @@ function renderOrders() {
       paid: '<button class="lnk o" onclick="Admin.shipOrder(\'' + o.id + '\')">发货</button><button class="lnk" onclick="Admin.refundOrder(\'' + o.id + '\')">退款</button><button class="lnk" onclick="Admin.detailOrder(\'' + o.id + '\')">详情</button>',
       shipped: '<button class="lnk o" onclick="Admin.logisticsOrder(\'' + o.id + '\')">物流录入</button><button class="lnk" onclick="Admin.refundOrder(\'' + o.id + '\')">退款</button><button class="lnk" onclick="Admin.detailOrder(\'' + o.id + '\')">详情</button>',
       done: '<button class="lnk" onclick="Admin.detailOrder(\'' + o.id + '\')">详情</button><button class="lnk o" onclick="Admin.logisticsOrder(\'' + o.id + '\')">物流录入</button><button class="lnk o" onclick="Admin.refundOrder(\'' + o.id + '\')">退款</button>',
-      refunding: '<button class="lnk o" onclick="Admin.refundOrder(\'' + o.id + '\')">处理退款</button><button class="lnk" onclick="Admin.detailOrder(\'' + o.id + '\')">详情</button>',
+      refunding: '<button class="lnk o" onclick="Admin.refundOrder(\'' + o.id + '\')">处理售后</button><button class="lnk" onclick="Admin.detailOrder(\'' + o.id + '\')">详情</button>',
       refunded: '<button class="lnk" onclick="Admin.detailOrder(\'' + o.id + '\')">详情</button>',
       closed: '<button class="lnk" onclick="Admin.detailOrder(\'' + o.id + '\')">详情</button>'
     }[o.status] || '';
@@ -738,7 +750,9 @@ function renderOrders() {
       (Number(o.discount) > 0 ? '<div class="cell-sub">优惠 -¥' + money(o.discount) + '</div>' : '') +
       (o.couponId ? '<div class="cell-sub">券 ' + esc(o.couponId) + '</div>' : '') +
       '</td>' +
-      '<td><span class="pill ' + PILL[o.status] + '">' + STATUS[o.status] + '</span></td>' +
+      '<td><span class="pill ' + PILL[o.status] + '">' + STATUS[o.status] + '</span>' +
+      (o.refund ? '<div class="cell-sub" style="color:#C77700">' + esc(SALE_TYPE[saleTypeOf(o.refund)] + ' · ' + (REFUND_STATE[saleStateOf(o.refund)] || '—')) + '</div>' : '') +
+      '</td>' +
       '<td>' + esc(String(o.createdAt).slice(5, 16)) + '</td>' +
       '<td>' + acts + '</td></tr>';
   }).join('') : '<tr><td colspan="7" class="empty-row">没有匹配的订单</td></tr>';
@@ -764,12 +778,18 @@ function detailOrder(id) {
     '地址：' + (o.address ? o.address.text : '—'),
     '物流：' + (expressNo ? (sh.company || '快递') + ' ' + expressNo + (sh.updatedAt ? '（更新于 ' + sh.updatedAt + '）' : '') : '尚未发货'),
     (sh.traces && sh.traces.length ? '物流轨迹：\n' + sh.traces.map(t => '　' + t.time + '　' + t.text).join('\n') : ''),
-    (o.refund ? '退款：' + (REFUND_STATE[o.refund.state] || o.refund.state) + '　¥' + money(o.refund.amount) +
+    (o.refund ? '售后：' + (SALE_TYPE[saleTypeOf(o.refund)] || '仅退款') + '　' + (REFUND_STATE[saleStateOf(o.refund)] || o.refund.state) +
+      (HAS_MONEY.includes(saleTypeOf(o.refund)) ? '　¥' + money(o.refund.amount) : '　（不涉及退款）') +
       '　原因：' + (o.refund.reason || '—') +
       (o.refund.appliedAt ? '　申请：' + o.refund.appliedAt : '') +
       (o.refund.decidedAt ? '　处理：' + o.refund.decidedAt : '') +
+      (o.refund.receivedAt ? '　收货：' + o.refund.receivedAt : '') +
       (o.refund.refundedAt ? '　到账：' + o.refund.refundedAt : '') +
+      (o.refund.completedAt ? '　完成：' + o.refund.completedAt : '') +
       (o.refund.note ? '\n商家说明：' + o.refund.note : '') +
+      (o.refund.returnAddress ? '\n寄回地址：' + o.refund.returnAddress : '') +
+      (o.refund.returnNo ? '\n买家寄回：' + (o.refund.returnCompany || '快递') + ' ' + o.refund.returnNo : '') +
+      (o.refund.exchangeNo ? '\n商家寄出：' + (o.refund.exchangeCompany || '快递') + ' ' + o.refund.exchangeNo : '') +
       (o.refund.outRefundNo ? '\n退款单号：' + o.refund.outRefundNo + (o.refund.channel === 'offline' ? '（线下退款）' : '') : '') : ''),
     '商品：\n' + items
   ].filter(Boolean);
@@ -784,38 +804,77 @@ function closeOrder(id) {
   });
 }
 
-/* ---- 退款：同意（微信原路退回）/ 拒绝 / 查询进度 ---- */
+/* ---- 售后：同意 / 拒绝 / 查询进度 / 确认收货 / 寄出换货补寄 / 发起退款 ---- */
+const SALE_DONE_TIP = {
+  agree: '已同意售后申请', reject: '已拒绝售后申请', sync: '已同步退款进度',
+  receive: '已确认收到退回商品', ship: '已登记寄出', refund: '退款已提交'
+};
 function refundOrder(id) {
   const o = S.orders.find(x => x.id === id);
   if (!o) return;
   if (o.status === 'pending' || o.status === 'closed') { toast('未支付的订单无需退款'); return; }
   if (o.status === 'refunded') { toast('该订单已退款完成'); return; }
   const rf = o.refund || null;
+  const type = saleTypeOf(rf);
+  const state = saleStateOf(rf);
   const amount = rf && Number(rf.amount) ? Number(rf.amount) : Number(o.total || 0);
+  const hasMoney = HAS_MONEY.includes(type);
+  const needReturn = NEED_RETURN.includes(type);
+  const exchange = type === 'exchange' || type === 'reship';
+
+  // 按售后类型 + 当前状态给出可执行动作（服务端会再次校验）
+  const opts = [];
+  if (!rf || ['applied', 'rejected', 'failed', 'cancelled'].includes(state)) {
+    opts.push(['agree', needReturn ? '同意申请（等待买家寄回）' : (type === 'reship' ? '同意补寄（等待寄出）' : '同意退款（微信原路退回）')]);
+    opts.push(['reject', '拒绝申请']);
+  }
+  if (needReturn && state === 'returning') opts.push(['receive', '确认收到退回商品']);
+  if (needReturn && state === 'received' && hasMoney) opts.push(['refund', '确认收到退货并退款']);
+  if (exchange && (state === 'received' || type === 'reship')) opts.push(['ship', '填写寄出快递单号']);
+  if (hasMoney && ['applied', 'processing'].includes(state)) opts.push(['sync', '查询微信退款进度']);
+  if (!opts.length) opts.push(['sync', '查询微信退款进度']);
+
   const html =
-    '<div class="fld"><label>退款金额</label>' +
-      '<div class="inp" style="background:#F7F8FA;line-height:38px">¥' + money(amount) + '（订单实付 ¥' + money(o.total) + '）</div>' +
+    '<div class="fld"><label>售后单</label>' +
+      '<div class="inp" style="background:#F7F8FA;line-height:38px">' + esc(SALE_TYPE[type] + ' · ' + (REFUND_STATE[state] || '未申请售后') +
+        (hasMoney ? ' · ¥' + money(amount) + '（订单实付 ¥' + money(o.total) + '）' : ' · 不涉及退款')) + '</div>' +
     '</div>' +
     (rf && rf.reason ? '<div class="fld"><label>买家申请原因</label><div class="inp" style="background:#F7F8FA;line-height:38px">' + esc(rf.reason) + '</div></div>' : '') +
     (rf && rf.note ? '<div class="fld"><label>买家说明</label><div class="inp" style="background:#F7F8FA;line-height:38px">' + esc(rf.note) + '</div></div>' : '') +
-    '<div class="fld"><label>处理方式 <b>*</b></label>' +
+    (rf && rf.returnNo ? '<div class="fld"><label>买家寄回</label><div class="inp" style="background:#F7F8FA;line-height:38px">' + esc((rf.returnCompany || '快递') + ' ' + rf.returnNo) + '</div></div>' : '') +
+    '<div class="fld"><label>处理动作 <b>*</b></label>' +
       '<select class="inp" id="rfDecision">' +
-        '<option value="agree">同意退款（微信原路退回）</option>' +
-        '<option value="reject">拒绝申请</option>' +
-        '<option value="sync">查询微信退款进度</option>' +
+        opts.map(x => '<option value="' + x[0] + '">' + x[1] + '</option>').join('') +
       '</select></div>' +
+    (needReturn ? '<div class="fld"><label>寄回地址（同意后买家可见）</label>' +
+      '<input class="inp" id="rfAddress" value="' + esc((rf && rf.returnAddress) || '') + '" placeholder="选填，例如：XX 省 XX 市 XX 路 1 号 收货人 电话"></div>' : '') +
+    (exchange ? '<div class="fld"><label>寄出快递公司</label>' +
+      '<input class="inp" id="rfCompany" list="rfExpList" value="' + esc((rf && rf.exchangeCompany) || '顺丰速运') + '" placeholder="选择或直接输入快递公司">' +
+      '<datalist id="rfExpList">' + EXPRESS_COMPANIES.map(c => '<option value="' + esc(c) + '"></option>').join('') + '</datalist></div>' +
+      '<div class="fld"><label>寄出快递单号</label>' +
+      '<input class="inp" id="rfNo" value="' + esc((rf && rf.exchangeNo) || '') + '" placeholder="寄出换货/补寄商品后填写"></div>' : '') +
     '<div class="fld"><label>商家说明（买家在订单详情可见）</label>' +
       '<textarea id="rfNote" placeholder="选填，例如：已确认商品破损，同意退款">' + esc((rf && rf.note) || '') + '</textarea></div>' +
-    '<div class="fld"><label><input type="checkbox" id="rfOffline"> 已通过微信商户平台/线下手工退款（仅登记结果，不调用退款接口）</label></div>';
-  formDialog('退款处理 · ' + o.id, html, '提交').then(ok => {
+    (hasMoney ? '<div class="fld"><label><input type="checkbox" id="rfOffline"> 已通过微信商户平台/线下手工退款（仅登记结果，不调用退款接口）</label></div>' : '');
+
+  formDialog('售后处理 · ' + o.id, html, '提交').then(ok => {
     if (!ok) return;
     const decision = ($('rfDecision') && $('rfDecision').value) || 'agree';
     const note = (($('rfNote') && $('rfNote').value) || '').trim().slice(0, 200);
     const offline = !!($('rfOffline') && $('rfOffline').checked);
-    if (decision === 'sync' && !o.refund) { toast('该订单没有退款申请'); return; }
+    const address = (($('rfAddress') && $('rfAddress').value) || '').trim().slice(0, 200);
+    const company = (($('rfCompany') && $('rfCompany').value) || '').trim().slice(0, 40);
+    const no = (($('rfNo') && $('rfNo').value) || '').trim().slice(0, 60);
+    if (decision === 'sync' && !rf) { toast('该订单没有售后申请'); return; }
+    if (decision === 'ship' && !no) { toast('请填写寄出快递单号'); return; }
     const stamp = nowStr();
+    const localTips = Object.assign({}, SALE_DONE_TIP, { sync: '本地模式无法查询，请到商户平台确认', agree: '已同意，本地模式已更新状态' });
     const applyLocal = () => {
-      const cur = o.refund || { outRefundNo: o.id + 'R1', amount: Number(o.total || 0), reason: '商家主动退款', from: o.status, appliedAt: stamp, channel: 'wechat' };
+      const cur = o.refund || {
+        outRefundNo: o.id + 'R1', type: 'refund', state: 'applied', amount: Number(o.total || 0),
+        reason: '商家主动退款', from: o.status, appliedAt: stamp, channel: 'wechat'
+      };
+      const curType = saleTypeOf(cur);
       cur.decidedAt = stamp;
       if (note) cur.note = note;
       if (decision === 'reject') {
@@ -823,30 +882,55 @@ function refundOrder(id) {
         o.status = cur.from || 'paid';
       } else if (decision === 'sync') {
         // 本地模式没有微信后台，保持原状，仅提示
-      } else {
+      } else if (decision === 'receive') {
+        cur.state = 'received';
+        cur.receivedAt = stamp;
+      } else if (decision === 'ship') {
+        cur.exchangeCompany = company;
+        cur.exchangeNo = no;
+        cur.shippedAt = stamp;
+        cur.state = 'success';
+        cur.completedAt = stamp;
+        o.status = cur.from || 'done';
+      } else if (decision === 'refund') {
         cur.state = 'success';
         cur.channel = offline ? 'offline' : 'wechat';
         cur.refundedAt = stamp;
+        cur.completedAt = stamp;
         o.status = 'refunded';
+      } else if (HAS_MONEY.includes(curType)) {
+        cur.state = 'success';
+        cur.channel = offline ? 'offline' : 'wechat';
+        cur.refundedAt = stamp;
+        cur.completedAt = stamp;
+        o.status = 'refunded';
+      } else {
+        cur.state = curType === 'reship' ? 'received' : 'returning';
       }
+      if (address) cur.returnAddress = address;
       o.refund = cur;
       persist();
       renderOrders();
       renderDash();
-      toast(decision === 'reject' ? '已拒绝退款申请' : (decision === 'sync' ? '本地模式无法查询，请到商户平台确认' : '退款已登记'));
+      toast(localTips[decision] || '已处理');
     };
     if (USE_MOCK) { applyLocal(); return; }
-    api('/api/orders/' + encodeURIComponent(id) + '/refund', { decision, note, offline }).then(saved => {
+    const followUp = decision === 'receive' || decision === 'ship' || decision === 'refund';
+    const path = '/api/orders/' + encodeURIComponent(id) + (followUp ? '/aftersale' : '/refund');
+    const body = followUp
+      ? { scope: 'admin', action: decision, note, offline, address, company, no }
+      : { decision, note, offline, address };
+    api(path, body).then(saved => {
       if (saved && saved.id) {
         Object.assign(o, saved);
         persist();
         renderOrders();
         renderDash();
-        toast(decision === 'reject' ? '已拒绝退款申请' : (decision === 'sync' ? '已同步退款进度' : '退款已提交'));
+        toast(SALE_DONE_TIP[decision] || '已处理');
       } else {
         applyLocal();
       }
-    }).catch(e => toast('退款处理失败：' + e.message));
+    }).catch(e => toast('售后处理失败：' + e.message));
   });
 }
 

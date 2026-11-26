@@ -13,6 +13,7 @@ Page({
     ],
     consentText: '',
     couponText: '',
+    afterSaleText: '',
     servicePhone: '',
     showPrivacy: false,
     s: {}
@@ -34,6 +35,15 @@ Page({
     }).catch(() => {});
 
     this.refreshCoupons();
+    this.refreshAfterSales();
+  },
+
+  // 售后入口展示进行中的售后单数
+  refreshAfterSales() {
+    api.listAfterSales().then(list => {
+      const open = (list || []).filter(r => ['applied', 'returning', 'received', 'processing'].includes(r.state)).length;
+      this.setData({ afterSaleText: open > 0 ? (open > 99 ? '99+' : open) + ' 个处理中' : '' });
+    }).catch(() => {});
   },
 
   // 优惠券入口展示服务端真实可用张数
@@ -67,6 +77,10 @@ Page({
 
   goOrders(e) {
     wx.navigateTo({ url: '/pages/orders/orders?tab=' + e.currentTarget.dataset.k });
+  },
+
+  afterSales() {
+    wx.navigateTo({ url: '/pages/after-sales/after-sales' });
   },
 
   favorite() {

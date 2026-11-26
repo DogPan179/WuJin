@@ -20,6 +20,7 @@
   </view>
 
   <view class="menu-card">
+    <view class="menu-i" bindtap="afterSales"><text class="em">🧾</text>退款/售后<text class="tagm" wx:if="{{afterSaleText}}">{{afterSaleText}} ›</text><text class="arr" wx:else>›</text></view>
     <view class="menu-i" bindtap="favorite"><text class="em">💛</text>我的收藏<text class="arr">›</text></view>
     <view class="menu-i" bindtap="addr"><text class="em">📍</text>收货地址管理<text class="arr">›</text></view>
     <view class="menu-i" bindtap="coupon"><text class="em">🎟️</text>优惠券<text class="tagm">{{couponText}} ›</text></view>

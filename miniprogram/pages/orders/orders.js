@@ -69,7 +69,9 @@ Page({
           items: (o.items || []).map(i => Object.assign({}, i, { priceText: money(i.price) })),
           reviewed: o.reviewed === true,
           shippingNo: (o.shipping && o.shipping.no) || '',
-          refundable: o.refundable === true && (!rf || rf.state === 'rejected' || rf.state === 'failed')
+          refundable: (o.afterSaleOpen === true || o.refundable === true)
+            && (!rf || rf.state === 'rejected' || rf.state === 'failed' || rf.state === 'cancelled'),
+          refundText: rf ? (rf.typeText || '仅退款') + '·' + (rf.stateText || api.AFTER_SALE_STATE_TEXT[rf.state] || '处理中') : ''
         });
       });
       this.setData({ loading: false });
@@ -181,15 +183,20 @@ Page({
     }).catch(() => wx.showToast({ title: '商品已下架', icon: 'none' }));
   },
 
-  // 申请退款：仅待发货/待收货/确认收货 7 天内的订单（refundable 由服务端给出）
+  // 申请售后：仅待发货/待收货/确认收货 7 天内的订单（refundable/afterSaleOpen 由服务端给出）
   refund(e) {
     const order = e.currentTarget.dataset.o;
     if (!order || order.refundable !== true) {
-      wx.showToast({ title: '该订单当前不可申请退款', icon: 'none' });
+      wx.showToast({ title: '该订单当前不可申请售后', icon: 'none' });
       return;
     }
-    wx.navigateTo({ url: '/pages/refund-apply/refund-apply?id=' + encodeURIComponent(order.id) });
+    const type = (e.currentTarget.dataset && e.currentTarget.dataset.type) || '';
+    const q = '?id=' + encodeURIComponent(order.id) + (type ? '&type=' + encodeURIComponent(type) : '');
+    wx.navigateTo({ url: '/pages/refund-apply/refund-apply' + q });
   },
+
+  // 售后记录：所有申请过的售后单汇总
+  afterSales() { wx.navigateTo({ url: '/pages/after-sales/after-sales' }); },
 
   openDetail(e) {
     wx.navigateTo({ url: '/pages/order-detail/order-detail?id=' + encodeURIComponent(e.currentTarget.dataset.id) });

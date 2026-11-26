@@ -60,11 +60,12 @@
     </view>
 
     <view class="card info refund" wx:if="{{order.refund}}">
-      <view class="ctitle">↩️ 退款信息</view>
-      <view class="irow"><text class="k">退款状态</text><text class="v rf-{{order.refund.state}}">{{order.refund.stateText}}</text></view>
-      <view class="irow"><text class="k">退款金额</text><text class="v">¥{{order.refund.amountText}}</text></view>
-      <view class="irow"><text class="k">退款方式</text><text class="v">{{order.refund.channelText}}</text></view>
-      <view class="irow" wx:if="{{order.refund.reason}}"><text class="k">退款原因</text><text class="v">{{order.refund.reason}}</text></view>
+      <view class="ctitle">↩️ 售后信息</view>
+      <view class="irow"><text class="k">售后类型</text><text class="v">{{order.refund.typeText}}</text></view>
+      <view class="irow"><text class="k">售后状态</text><text class="v rf-{{order.refund.state}}">{{order.refund.stateText}}</text></view>
+      <view class="irow" wx:if="{{order.refund.amount > 0}}"><text class="k">退款金额</text><text class="v">¥{{order.refund.amountText}}</text></view>
+      <view class="irow" wx:if="{{order.refund.amount > 0}}"><text class="k">退款方式</text><text class="v">{{order.refund.channelText}}</text></view>
+      <view class="irow" wx:if="{{order.refund.reason}}"><text class="k">售后原因</text><text class="v">{{order.refund.reason}}</text></view>
       <view class="irow" wx:if="{{order.refund.images && order.refund.images.length}}">
         <text class="k">实拍图片</text>
         <view class="v refund-imgs">
@@ -72,8 +73,12 @@
         </view>
       </view>
       <view class="irow" wx:if="{{order.refund.note}}"><text class="k">商家说明</text><text class="v">{{order.refund.note}}</text></view>
+      <view class="irow" wx:if="{{order.refund.returnAddress}}"><text class="k">寄回地址</text><text class="v">{{order.refund.returnAddress}}</text></view>
+      <view class="irow" wx:if="{{order.refund.returnNo}}"><text class="k">寄回单号</text><text class="v">{{order.refund.returnCompany}} {{order.refund.returnNo}}</text></view>
+      <view class="irow" wx:if="{{order.refund.exchangeNo}}"><text class="k">换货单号</text><text class="v">{{order.refund.exchangeCompany}} {{order.refund.exchangeNo}}</text></view>
       <view class="irow" wx:if="{{order.refund.appliedAt}}"><text class="k">申请时间</text><text class="v">{{order.refund.appliedAt}}</text></view>
       <view class="irow" wx:if="{{order.refund.refundedAt}}"><text class="k">退款时间</text><text class="v">{{order.refund.refundedAt}}</text></view>
+      <view class="irow" wx:if="{{order.refund.completedAt && !order.refund.refundedAt}}"><text class="k">完成时间</text><text class="v">{{order.refund.completedAt}}</text></view>
     </view>
 
     <view class="bar">
@@ -82,21 +87,23 @@
         <button class="btn btn-primary bar-btn" bindtap="pay">去付款</button>
       </block>
       <block wx:elif="{{order.status == 'refunding'}}">
+        <button class="btn btn-ghost bar-btn" wx:if="{{order.refund.canCancel}}" bindtap="cancelAfterSale">取消申请</button>
+        <button class="btn btn-ghost bar-btn" wx:if="{{order.refund.canReturn}}" bindtap="returnBack">填写寄回单号</button>
         <button class="btn btn-ghost bar-btn" open-type="contact" session-from="order-detail" bindcontact="noop">联系商家</button>
         <button class="btn btn-primary bar-btn" bindtap="refresh">刷新进度</button>
       </block>
       <block wx:elif="{{order.status == 'paid'}}">
-        <button class="btn btn-ghost bar-btn" wx:if="{{order.refundable}}" bindtap="refund">申请退款</button>
+        <button class="btn btn-ghost bar-btn" wx:if="{{order.refundable}}" bindtap="refund">申请售后</button>
         <button class="btn btn-ghost bar-btn" open-type="contact" session-from="order-detail" bindcontact="noop">联系商家</button>
         <button class="btn btn-primary bar-btn" bindtap="remind">提醒发货</button>
       </block>
       <block wx:elif="{{order.status == 'shipped'}}">
-        <button class="btn btn-ghost bar-btn" wx:if="{{order.refundable}}" bindtap="refund">申请退款</button>
+        <button class="btn btn-ghost bar-btn" wx:if="{{order.refundable}}" bindtap="refund">申请售后</button>
         <button class="btn btn-ghost bar-btn" bindtap="logistics">查看物流</button>
         <button class="btn btn-primary bar-btn" bindtap="confirm">确认收货</button>
       </block>
       <block wx:elif="{{order.status == 'done'}}">
-        <button class="btn btn-ghost bar-btn" wx:if="{{order.refundable}}" bindtap="refund">申请退款</button>
+        <button class="btn btn-ghost bar-btn" wx:if="{{order.refundable}}" bindtap="refund">申请售后</button>
         <button class="btn btn-ghost bar-btn" bindtap="again">再次购买</button>
         <button class="btn btn-ghost bar-btn" wx:if="{{order.reviewed}}" disabled>已评价</button>
         <button class="btn btn-ghost bar-btn" wx:else bindtap="review">评价</button>
