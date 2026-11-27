@@ -1,4 +1,4 @@
-# 线上部署记录（2026-11-25 更新）
+# 线上部署记录（2026-11-27 更新）
 
 ## 目标环境
 
@@ -27,7 +27,23 @@
 4. `sudo systemctl restart wujin.service`，随后验证 `NRestarts=0`、`journalctl` 无异常。
 5. 冒烟：`/api/ping` 必须仍是 `{"mode":"real","mock":false}`；`/admin/` 未认证 401、认证后 200。
 
-## 本次部署后的验证结果
+## 2026-11-27 发布（退款/售后功能上线）
+
+发布包时间戳 `20261127-075659`，覆盖 8 个文件（`server/{index.js,auth.js,seed.js,site.js,wechatpay.js}`、`admin/{index.html,assets/admin.js,assets/admin.css}`）。
+发布前线上残留的是更旧版本（`server/index.js` 48572 字节、`admin.js` 77046 字节），本次一并补上 11-26 的退款原因/实拍图改动与 11-27 的售后功能。
+
+- 备份：`state-20261127-075659.tar.gz`、`app-20261127-075659.tar.gz`、`wujin.env-20261127-075659`
+- 安装后 sha256：`server/index.js` = `4b2d29d0bbe3847ff69097c7e543a247febcd3896c40aad7fa5001696952f1ca`；`admin/assets/admin.js` = `41be6ad04d2448a88de8a038252ffc59ede61f7c51413e1590301b1722fec73d`（与本地一致）
+- `systemctl restart wujin` 后 `ActiveState=active`、`NRestarts=0`、`ActiveEnterTimestamp=Fri 2026-11-27 07:57:28 CST`，journal 仅 `[WuJin Mall] Listening on 127.0.0.1:3000`
+- 数据结构未迁移：`db.json` 仍是 `{cats 8, goods 11, orders 60, addresses 1, favorites 6}`，发布时 0 条订单带 `refund` 字段（售后单按需创建）
+- `/api/site` 的 `values` 已含 `status.refunding=退款中`、`status.refunded=已退款`（共 7 个 `status.*` 项）
+- 认证后 `/admin/assets/admin.js` 88128 字节，含 `OPEN_STATES = ['applied','returning','received','processing']` 与「处理中售后」筛选
+- 新接口：`/api/my/after-sales` 未登录 401；`POST /api/orders/:id/aftersale` 未带 JSON 415（先校验 Content-Type，未泄露业务逻辑）
+- 公网 `https://zxwjddgj.work` 同步可见：`/api/ping` 为 real、`/api/site` 200、`/api/my/after-sales` 401、`/admin/` 401
+- 端到端演练（**不改生产数据**）：把 `/var/lib/wujin/db.json` 拷到临时目录，用 `createServer({env, payment})` + MOCK_PAY 桩在同一份数据快照上跑「下单→支付→申请仅退款→`/api/my/after-sales` 出现记录→后台 `/admin/api/orders` 见 `refunding/applied`→商家 `action:refund, offline:true`」，最终订单 `refunded`、售后 `state=success`、`refundedAt` 与 `completedAt` 同值，演练目录随后删除
+- 生产真实支付未触发任何退款：线上未新建订单，也未调用微信退款接口
+
+## 2026-11-25 部署后的验证结果（历史记录，文件大小以当次为准）
 
 - `/api/ping` → `{"mode":"real","mock":false}`（真实支付配置未受影响）
 - `/api/goods` 11 个商品、`/api/site` 80 项文案，无「演示」字样
