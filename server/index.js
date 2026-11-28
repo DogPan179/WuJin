@@ -56,7 +56,7 @@ function store(dir) {
   if (typeof db.siteUpdatedAt !== 'string') db.siteUpdatedAt = '';
   // 地址簿 / 收藏 / 评价 / 优惠券 / 用户资料：老库缺字段时自动补齐，不阻断启动
   let migrated = false;
-  for (const key of ['addresses', 'favorites', 'reviews', 'coupons', 'userCoupons']) {
+  for (const key of ['addresses', 'favorites', 'reviews', 'coupons', 'userCoupons', 'refundFlows']) {
     if (db[key] === undefined) { db[key] = []; migrated = true; }
     else if (!Array.isArray(db[key])) throw new Error('Invalid database; restore it from backup');
   }
@@ -189,7 +189,7 @@ const REFUND_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 const AFTER_SALE_TYPES = { refund: '仅退款', return: '退货退款', exchange: '换货', reship: '补寄' };
 const RETURN_TYPES = ['return', 'exchange'];   // 需要买家把商品寄回
 const MONEY_TYPES = ['refund', 'return'];      // 需要退回货款
-const AFTER_SALE_STATES = ['applied', 'returning', 'received', 'processing', 'success', 'rejected', 'failed', 'cancelled'];
+const AFTER_SALE_STATES = ['applied', 'returning', 'received', 'processing', 'abnormal', 'success', 'rejected', 'failed', 'cancelled'];
 // 兼容旧代码里的常量名
 const REFUND_STATES = AFTER_SALE_STATES;
 const AFTER_SALE_STATE_TEXT = {
@@ -197,16 +197,25 @@ const AFTER_SALE_STATE_TEXT = {
   returning: '待买家寄回',
   received: '待商家处理',
   processing: '退款处理中',
+  abnormal: '退款结果待核实',
   success: '售后完成',
   rejected: '商家已拒绝',
   failed: '退款失败',
   cancelled: '售后已取消'
 };
+// 线下退款可选的到账渠道（商家在商户平台/银行手工退款后登记）
+const OFFLINE_CHANNELS = { wechat: '微信商户平台', bank: '银行转账', cash: '现金/其他' };
+// 这些售后状态允许重新发起售后（退款失败/被拒/已取消/结果待核实都还能再来一次）
+const RETRY_STATES = ['rejected', 'failed', 'cancelled', 'abnormal'];
 const afterSaleType = value => (AFTER_SALE_TYPES[value] ? value : 'refund');
 function refundOpen(order) {
   if (!order) return false;
+  const retryable = !!(order.refund && RETRY_STATES.includes(order.refund.state));
   if (order.status === 'paid' || order.status === 'shipped') return true;
+  // 上一次售后被拒/失败/取消/结果待核实：允许重新发起，避免订单被锁死在不可售后状态
+  if (order.status === 'refunding') return retryable;
   if (order.status !== 'done') return false;
+  if (retryable) return true;
   const done = Date.parse(String(order.doneAt || '').replace(' ', 'T'));
   return Number.isFinite(done) && Date.now() - done <= REFUND_WINDOW_MS;
 }
@@ -240,28 +249,53 @@ function refundView(order) {
     exchangeNo: r.exchangeNo || '',
     shippedAt: r.shippedAt || '',
     refundedAt: r.refundedAt || '',
-    completedAt: r.completedAt || ''
+    completedAt: r.completedAt || '',
+    // 线下登记（两段式）：只回传已确认的到账渠道与凭证号，不回传内部标记
+    offlineChannel: r.offline && OFFLINE_CHANNELS[r.offline.channel] ? r.offline.channel : '',
+    offlineChannelText: r.offline && OFFLINE_CHANNELS[r.offline.channel] ? OFFLINE_CHANNELS[r.offline.channel] : '',
+    offlineVoucher: r.offline && r.offline.voucher ? r.offline.voucher : '',
+    offlineConfirmedAt: r.offline && r.offline.confirmedAt ? r.offline.confirmedAt : '',
+    needsCheck: r.needsCheck === true,
+    updatedAt: r.updatedAt || ''
   };
 }
-// 微信退款结果（回调 / 主动查询共用）：SUCCESS → 已退款；CLOSED/ABNORMAL → 回退到申请前状态
+// 微信退款结果（回调 / 主动查询共用）：
+//   SUCCESS  → 已退款（订单置 refunded，释放优惠券由调用方完成）
+//   CLOSED   → 退款关闭（钱没退出去），标记 failed 并回退订单，允许重新发起
+//   ABNORMAL → 退款异常（钱可能已出/部分出），标记 abnormal 并置 needsCheck，**不回退订单**，等人工核实
+//   其它     → 处理中（PROCESSING）
+// 返回变化的事件名（success/failed/abnormal/processing）供上层记流水
 function applyRefundState(order, result) {
   const r = order && order.refund;
-  if (!r) return order;
+  if (!r) return '';
   const state = String((result && result.status) || '').toUpperCase();
   if (result && result.refund_id) r.refundId = String(result.refund_id);
+  r.updatedAt = fmtNow();
   if (state === 'SUCCESS') {
     r.state = 'success';
-    r.refundedAt = fmtNow();
+    r.needsCheck = false;
+    r.lastError = '';
+    r.refundedAt = r.refundedAt || fmtNow();
     r.completedAt = r.completedAt || r.refundedAt;
     order.status = 'refunded';
     order.refundedAt = r.refundedAt;
-  } else if (state === 'CLOSED' || state === 'ABNORMAL') {
-    r.state = 'failed';
-    order.status = r.from || 'paid';
-  } else {
-    r.state = 'processing';
+    return 'success';
   }
-  return order;
+  if (state === 'ABNORMAL') {
+    // 钱可能已经退出去了：绝不能回退订单状态，否则商家看到「待发货」会再退一次
+    r.state = 'abnormal';
+    r.needsCheck = true;
+    r.abnormalReason = text(result && result.abnormal_reason, 200) || r.abnormalReason || '';
+    return 'abnormal';
+  }
+  if (state === 'CLOSED') {
+    r.state = 'failed';
+    r.needsCheck = true;
+    order.status = r.from || 'paid';
+    return 'failed';
+  }
+  r.state = 'processing';
+  return 'processing';
 }
 // 换货 / 补寄收口：不涉及退款，售后单直接完成
 function completeAfterSale(order, result, nextStatus) {
@@ -273,6 +307,121 @@ function completeAfterSale(order, result, nextStatus) {
   if (r.channel === 'wechat' && !MONEY_TYPES.includes(afterSaleType(r.type))) r.channel = 'offline';
   order.status = nextStatus || r.from || 'done';
   return order;
+}
+/* ---------- 资金流水（退款对账用，只追加不修改） ---------- */
+const FLOW_EVENT_TEXT = {
+  apply: '买家申请售后',
+  agree: '商家同意售后',
+  reject: '商家拒绝售后',
+  cancel: '买家取消售后',
+  return: '买家寄回商品',
+  receive: '商家确认收货',
+  ship: '商家寄出换货/补寄',
+  offline_apply: '线下退款登记',
+  offline_confirm: '线下退款确认到账',
+  refund_request: '提交微信退款',
+  refund_query: '查询微信退款',
+  uncertain: '退款接口异常待对账',
+  processing: '退款处理中',
+  success: '退款成功',
+  failed: '退款关闭（未退出资金）',
+  abnormal: '退款异常（需人工核实）',
+  paid: '支付补单（回调丢失）'
+};
+const OFFLINE_VOUCHER_RE = /^[A-Za-z0-9_-]{4,64}$/;
+// 一条资金流水：记录「哪一单、哪个退款单号、多少钱、什么事件、谁操作」
+function flowRecord(order, data) {
+  const r = (order && order.refund) || {};
+  const type = afterSaleType(r.type);
+  return Object.assign({
+    id: 'RF' + randomBytes(8).toString('hex'),
+    at: fmtNow(),
+    orderId: order.id,
+    outRefundNo: r.outRefundNo || '',
+    refundId: r.refundId || '',
+    type,
+    typeText: AFTER_SALE_TYPES[type],
+    channel: r.channel === 'offline' ? 'offline' : 'wechat',
+    amount: MONEY_TYPES.includes(type) ? yuanOf(r.amount) : 0,
+    state: r.state || '',
+    orderStatus: order.status || '',
+    operator: 'system'
+  }, data);
+}
+function pushFlow(db, order, data) {
+  if (!db || !Array.isArray(db.refundFlows)) return null;
+  const rec = flowRecord(order, data);
+  db.refundFlows.unshift(rec);
+  // 只保留最近 20000 条，避免 db.json 无限增长；导出对账前请先导出 CSV 归档
+  if (db.refundFlows.length > 20000) db.refundFlows.length = 20000;
+  return rec;
+}
+/* 退款结果收口：写状态 + 成功时释放优惠券 + 落一条资金流水
+ * info = { operator, event, note }；仅当状态真的变化时才记流水（重复回调不刷流水） */
+function refundSettle(db, order, result, info) {
+  const r = order && order.refund;
+  if (!r) return '';
+  const from = r.state;
+  const event = applyRefundState(order, result);
+  if (event === 'success') releaseCoupon(db, order);
+  if (event && event !== from) {
+    pushFlow(db, order, {
+      event,
+      operator: (info && info.operator) || 'system',
+      note: (info && info.note) || (event === 'abnormal' ? (r.abnormalReason || '') : '')
+    });
+  }
+  return event;
+}
+const offlineVoucherOf = b => {
+  const v = text(b && b.offlineVoucher, 64);
+  return OFFLINE_VOUCHER_RE.test(v) ? v : '';
+};
+const offlineChannelOf = b => (b && OFFLINE_CHANNELS[b.offlineChannel] ? b.offlineChannel : '');
+/* 线下退款两段式（微信商户平台/银行/现金手工退款）：
+ *   第一次：登记凭证号 → 售后单置「退款处理中」，订单仍为退款中，等商家真正转完钱；
+ *   第二次：带 confirmOffline + 相同凭证号确认到账 → 售后完成、订单已退款。
+ * 目的：避免「点一下就标已退款」造成账面已退、实际未退的资金混乱。 */
+function offlineRefund(db, order, b, operator) {
+  const r = order.refund;
+  const voucher = offlineVoucherOf(b);
+  const channel = offlineChannelOf(b) || (r.offline && r.offline.channel) || 'wechat';
+  const confirm = b && b.confirmOffline === true;
+  if (confirm) {
+    if (!r.offline || !r.offline.voucher) return { status: 409, error: '请先登记线下退款凭证号，再确认到账' };
+    if (!voucher) return { status: 400, error: '确认到账需填写登记时的退款凭证号' };
+    if (voucher !== r.offline.voucher) return { status: 409, error: '凭证号与登记时不一致，请核对后重试' };
+    // 幂等：重复确认不再刷流水，避免对账里同一笔钱被统计两次
+    if (r.state === 'success' && r.channel === 'offline') return { confirmed: true, already: true };
+    r.state = 'success';
+    r.channel = 'offline';
+    r.needsCheck = false;
+    r.refundedAt = fmtNow();
+    r.completedAt = r.completedAt || r.refundedAt;
+    r.updatedAt = r.refundedAt;
+    r.offline = Object.assign({}, r.offline, {
+      stage: 'confirmed', channel: r.offline.channel || channel, confirmedAt: r.refundedAt, confirmedBy: operator || 'admin'
+    });
+    order.status = 'refunded';
+    order.refundedAt = r.refundedAt;
+    releaseCoupon(db, order);
+    pushFlow(db, order, { event: 'offline_confirm', operator: operator || 'admin', note: '凭证号 ' + voucher });
+    return { confirmed: true };
+  }
+  if (r.state === 'success') return { status: 409, error: '该售后单已完成退款' };
+  if (!voucher) return { status: 400, error: '线下退款必须填写 4-64 位退款凭证号（转账流水号/商户平台退款单号）' };
+  if (r.offline && r.offline.voucher && r.offline.voucher !== voucher) {
+    return { status: 409, error: '与已登记的凭证号不一致，如需换凭证请先核实原凭证' };
+  }
+  r.channel = 'offline';
+  r.state = 'processing';
+  r.needsCheck = true;
+  r.updatedAt = fmtNow();
+  r.offline = Object.assign({}, r.offline, {
+    voucher, channel, stage: 'pending', at: fmtNow(), operator: operator || 'admin'
+  });
+  pushFlow(db, order, { event: 'offline_apply', operator: operator || 'admin', note: '凭证号 ' + voucher });
+  return { pending: true };
 }
 const rasterFilename = /^[\w.\-\u4e00-\u9fa5]{1,120}\.(?:png|jpe?g|gif|webp)$/i;
 function imagePath(v) {
@@ -467,6 +616,29 @@ function createServer({ env = process.env, payment = wpay } = {}) {
   }
   const activePaymentRequests = new Map();
   const loginCalls = [];
+  // 主动查询退款结果并收口。查询接口本身失败时不抛错，改为「标记待核实 + 记流水」，
+  // 让后台能看出这单需要人工对账，而不是误以为退款失败可以再退一次。
+  async function queryRefundResult(order, operator, note) {
+    const r = order && order.refund;
+    if (!r || !r.outRefundNo) return { error: '该订单没有退款申请' };
+    if (mode !== 'real' || order.mode !== 'v3' || !realReady() || typeof payment.refundQuery !== 'function') {
+      return { error: '微信退款未配置，无法查询退款进度' };
+    }
+    let query;
+    try {
+      query = await payment.refundQuery(r.outRefundNo);
+    } catch (e) {
+      r.needsCheck = true;
+      r.lastError = '退款查询失败：' + (e && e.message ? e.message : '网络异常');
+      r.updatedAt = fmtNow();
+      pushFlow(storage.db, order, { event: 'uncertain', operator: operator || 'system', note: r.lastError });
+      storage.save();
+      return { error: '微信退款查询失败，已标记待核实' };
+    }
+    const event = refundSettle(storage.db, order, query, { operator: operator || 'system', note: note || '查询微信退款结果' });
+    storage.save();
+    return { event, status: String((query && query.status) || '').toUpperCase() };
+  }
   async function routes(req, res) {
     const u = new URL(req.url, 'http://localhost');
     const rawPath = u.pathname;
@@ -535,9 +707,20 @@ function createServer({ env = process.env, payment = wpay } = {}) {
             event.mchid !== wcfg.mchid || !safeKey(String(event.out_refund_no || ''))) {
           return send(res, 400, { code: 'FAIL', message: '回调与退款单不匹配' });
         }
-        if (refund.state !== 'success' && refund.state !== 'failed') {
-          applyRefundState(order, { status: parsed.event_type === 'REFUND.SUCCESS' ? 'SUCCESS' : event.refund_status, refund_id: event.refund_id });
-          if (order.status === 'refunded') releaseCoupon(storage.db, order);
+        // 幂等：只有「已成功」才跳过；failed/abnormal 之后收到 REFUND.SUCCESS 必须能收口
+        if (refund.state !== 'success') {
+          // 退款单号一致性：同一售后单换了 refund_id 说明有另一笔退款在跑，拒绝自动收口，交人工核对
+          if (refund.refundId && event.refund_id && refund.refundId !== String(event.refund_id)) {
+            refund.needsCheck = true;
+            refund.lastError = '回调 refund_id 与本地记录不一致';
+            pushFlow(storage.db, order, { event: 'uncertain', operator: 'system', note: '回调 refund_id=' + event.refund_id + ' 本地=' + refund.refundId });
+            storage.save();
+            return send(res, 200, { code: 'SUCCESS', message: '成功' });
+          }
+          refundSettle(storage.db, order, {
+            status: parsed.event_type === 'REFUND.SUCCESS' ? 'SUCCESS' : (event.refund_status || parsed.event_type.replace('REFUND.', '')),
+            refund_id: event.refund_id
+          }, { operator: 'system', note: '微信退款回调' });
           storage.save();
         }
         return send(res, 200, { code: 'SUCCESS', message: '成功' });
@@ -546,7 +729,7 @@ function createServer({ env = process.env, payment = wpay } = {}) {
 
     const goods = p.match(/^\/api\/goods(?:\/([A-Za-z0-9_-]{1,64})(\/status)?)?$/);
     const categories = p.match(/^\/api\/categories(?:\/([A-Za-z0-9_-]{1,64}))?$/);
-    const orders = p.match(/^\/api\/orders(?:\/([A-Za-z0-9_-]{1,64})(?:\/(pay|mock-notify|cancel|confirm|ship|review|remind|logistics|refund|aftersale))?)?$/);
+    const orders = p.match(/^\/api\/orders(?:\/([A-Za-z0-9_-]{1,64})(?:\/(pay|mock-notify|cancel|confirm|ship|review|remind|logistics|refund|aftersale|payquery))?)?$/);
     if (categories && !categories[1] && method === 'GET') {
       const list = adminApi ? db.cats : publicCategories(db);
       return ok(res, list.map(({ id, key, name, icon, bg, on }) => ({ id, key, name, icon, bg, on })));
@@ -574,7 +757,7 @@ function createServer({ env = process.env, payment = wpay } = {}) {
       const readB = async () => (body === null ? (body = await readBody(req)) : body);
       // 售后处理动作（同意 / 拒绝 / 确认收货 / 换货发货 / 查询退款）只有商家能调；买家动作走 POST /api/orders/:id/aftersale 的 scope=customer
       const aftersaleAdmin = action === 'aftersale' && method === 'POST' && (await readB()).scope === 'admin';
-      if (!admin && (/^Basic /i.test(req.headers.authorization || '') || action === 'ship' || (action === 'logistics' && method === 'POST') || aftersaleAdmin)) {
+      if (!admin && (/^Basic /i.test(req.headers.authorization || '') || action === 'ship' || action === 'payquery' || (action === 'logistics' && method === 'POST') || aftersaleAdmin)) {
         if (!guardAdmin(req, res)) return;
         admin = true;
       }
@@ -680,8 +863,11 @@ function createServer({ env = process.env, payment = wpay } = {}) {
       } else if (action === 'refund' && !admin) {
         // 客户申请售后（整单）：only refund 仅退款 / return 退货退款 / exchange 换货 / reship 补寄
         // 可申请时间：待发货 / 待收货 / 确认收货 7 天内
-        if (o.status === 'refunding') return bad(res, 409, '退款申请正在处理中，请耐心等待');
-        if (o.status === 'refunded') return bad(res, 409, '该订单已退款完成');
+        // 处理中的申请不能重复提交；但「已关闭/已拒绝/结果待核实」允许重新发起（refundOpen 已放宽）
+        if (o.status === 'refunding' && !(o.refund && RETRY_STATES.includes(o.refund.state))) {
+          return bad(res, 409, '退款申请正在处理中，请耐心等待');
+        }
+        if (o.status === 'refunded' || (o.refund && o.refund.state === 'success')) return bad(res, 409, '该订单已退款完成');
         if (!refundOpen(o)) return bad(res, 409, '当前订单状态不可申请退款');
         const b = await readB();
         const type = b.type === undefined || b.type === '' ? 'refund' : b.type;
@@ -697,28 +883,25 @@ function createServer({ env = process.env, payment = wpay } = {}) {
           reason, note: text(b.note, 200), images, appliedAt: fmtNow(), appliedBy: 'customer', channel: 'wechat'
         };
         o.status = 'refunding';
+        pushFlow(storage.db, o, { event: 'apply', operator: 'customer', note: reason });
         storage.save();
       } else if (action === 'refund' && admin) {
         // 商家处理退款：agree 同意并退款 / reject 拒绝 / sync 回查微信退款结果
         if (o.status === 'pending' || o.status === 'closed') return bad(res, 409, '未支付的订单无需退款');
-        if (o.status === 'refunded') return bad(res, 409, '该订单已退款完成');
         const b = await readB();
+        // 线下退款「确认到账」允许重放（幂等，不重复记流水）；其它动作在已退款后一律拒绝
+        const replayOffline = b.offline === true && b.confirmOffline === true;
+        if (o.status === 'refunded' && !replayOffline) return bad(res, 409, '该订单已退款完成');
         const decision = ['agree', 'reject', 'sync'].includes(b.decision) ? b.decision : '';
         if (!decision) return bad(res, 400, '缺少退款处理动作');
         const saleType = afterSaleType(o.refund && o.refund.type);
         if (decision === 'sync') {
           if (!o.refund || !o.refund.outRefundNo) return bad(res, 409, '该订单没有退款申请');
-          if (mode !== 'real' || o.mode !== 'v3' || !realReady() || typeof payment.refundQuery !== 'function') {
-            return bad(res, 503, '微信退款未配置，无法查询退款进度');
-          }
-          let query;
-          try { query = await payment.refundQuery(o.refund.outRefundNo); } catch { return bad(res, 502, '微信退款查询失败'); }
-          applyRefundState(o, query);
-          if (o.status === 'refunded') releaseCoupon(storage.db, o);
-          storage.save();
+          const q = await queryRefundResult(o, 'admin');
+          if (q.error) return bad(res, q.error.includes('未配置') ? 503 : 502, q.error);
           return ok(res, viewOrder(o));
         }
-        if (!o.refund || o.status !== 'refunding') {
+        if (!replayOffline && (!o.refund || o.status !== 'refunding')) {
           if (decision === 'reject') return bad(res, 409, '该订单没有待处理的退款申请');
           // 商家主动退款：没有申请单时补一张，金额为订单实付全额
           if (!refundOpen(o)) return bad(res, 409, '当前订单状态不可退款');
@@ -734,41 +917,69 @@ function createServer({ env = process.env, payment = wpay } = {}) {
         if (text(b.note, 200)) o.refund.note = text(b.note, 200);
         if (decision === 'reject') {
           o.refund.state = 'rejected';
+          o.refund.needsCheck = false;
+          o.refund.updatedAt = fmtNow();
           o.status = o.refund.from || 'paid';
+          pushFlow(storage.db, o, { event: 'reject', operator: 'admin', note: text(b.note, 200) || '' });
           storage.save();
           return ok(res, viewOrder(o));
         }
-        if (o.refund.state === 'success') return bad(res, 409, '该订单已退款完成');
+        if (o.refund.state === 'success' && !replayOffline) return bad(res, 409, '该订单已退款完成');
         if (text(b.address, 200)) o.refund.returnAddress = text(b.address, 200);
         // 退货退款 / 换货：同意后先等买家寄回，商家确认收货后再退款或寄出换货
         // 补寄：无需寄回，同意后直接等商家寄出
         // 仅退款：走下面的退款分支
         if (saleType !== 'refund') {
           o.refund.state = saleType === 'reship' ? 'received' : 'returning';
+          o.refund.needsCheck = false;
+          o.refund.updatedAt = fmtNow();
           if (saleType === 'reship') o.refund.receivedAt = o.refund.receivedAt || fmtNow();
+          pushFlow(storage.db, o, { event: saleType === 'reship' ? 'agree' : 'agree', operator: 'admin', note: saleType === 'reship' ? '补寄已同意' : '等待买家寄回' });
           storage.save();
           return ok(res, viewOrder(o));
         }
         if (b.offline === true || o.mode !== 'v3') {
-          // 模拟支付订单或商家选择线下退款（微信商户平台手工操作）：直接记已完成
-          o.refund.state = 'success'; o.refund.channel = 'offline'; o.refund.refundedAt = fmtNow();
-          o.refund.completedAt = o.refund.refundedAt;
-          o.status = 'refunded'; o.refundedAt = o.refund.refundedAt;
-          releaseCoupon(storage.db, o);
-        } else {
-          if (!realReady() || typeof payment.refund !== 'function') return bad(res, 503, '微信退款未配置，请改用线下退款');
-          let result;
-          try {
-            result = await payment.refund({
-              out_trade_no: o.id, out_refund_no: o.refund.outRefundNo,
-              totalYuan: yuanOf(o.total), refundYuan: Number(o.refund.amount) || yuanOf(o.total),
-              reason: o.refund.reason
-            });
-          } catch { return bad(res, 502, '微信退款申请失败，请到商户平台人工退款'); }
-          applyRefundState(o, result);
-          if (o.status === 'refunded') releaseCoupon(storage.db, o);
+          // 线下退款走两段式：先登记凭证 → 真正转完钱后二次确认到账，避免「点一下就标已退款」
+          const off = offlineRefund(storage.db, o, b, 'admin');
+          storage.save();
+          if (off.error) return bad(res, off.status || 400, off.error);
+          const ov = viewOrder(o);
+          if (off.pending) ov.warning = '已登记线下退款凭证，请在真正转出资金后再次点「确认到账」收口';
+          return ok(res, ov);
         }
+        if (!realReady() || typeof payment.refund !== 'function') return bad(res, 503, '微信退款未配置，请改用线下退款');
+        let result;
+        try {
+          result = await payment.refund({
+            out_trade_no: o.id, out_refund_no: o.refund.outRefundNo,
+            totalYuan: yuanOf(o.total), refundYuan: Number(o.refund.amount) || yuanOf(o.total),
+            reason: o.refund.reason
+          });
+        } catch (e) {
+          // 调用异常不代表退款没发起（可能是超时/网关 5xx）：不 502、不置失败，
+          // 而是落到「处理中 + 待核实」，随后立刻主动查单，避免商家重复退款。
+          o.refund.state = 'processing';
+          o.refund.needsCheck = true;
+          o.refund.channel = 'wechat';
+          o.refund.lastError = '退款接口异常：' + (e && e.message ? e.message : '网络异常');
+          o.refund.updatedAt = fmtNow();
+          pushFlow(storage.db, o, { event: 'uncertain', operator: 'admin', note: o.refund.lastError });
+          storage.save();
+          const q = await queryRefundResult(o, 'admin', '退款接口异常后自动查单');
+          const ov = viewOrder(o);
+          ov.warning = q.event === 'success'
+            ? '退款接口异常，但查单确认退款已成功'
+            : '微信退款接口异常（' + o.refund.lastError + '）。已标记待核实并自动查单，请稍后刷新或点「查询微信退款进度」，切勿直接到商户平台重复退款。';
+          return ok(res, ov);
+        }
+        pushFlow(storage.db, o, { event: 'refund_request', operator: 'admin', note: '提交微信退款 ' + o.refund.outRefundNo });
+        refundSettle(storage.db, o, result, { operator: 'admin', note: '提交微信退款' });
         storage.save();
+        const ov1 = viewOrder(o);
+        if (ov1.refund && ov1.refund.state === 'processing') {
+          ov1.warning = '微信已受理退款，正在处理中（到账后会由回调或定时对账自动收口，也可点「查询微信退款进度」）';
+        }
+        return ok(res, ov1);
       } else if (action === 'remind' && !admin) {
         if (o.status !== 'paid') return bad(res, 409, '仅待发货订单可提醒发货');
         const last = o.remindAt ? Date.parse(String(o.remindAt).replace(' ', 'T')) : 0;
@@ -821,6 +1032,28 @@ function createServer({ env = process.env, payment = wpay } = {}) {
           return ok(res, { mode: 'real', params, order: viewOrder(findOrder()) });
         } catch { return bad(res, 502, '微信支付暂不可用'); }
         finally { activePaymentRequests.delete(o.id); }
+      } else if (action === 'payquery') {
+        // 后台主动查单补单：支付回调丢失时，订单会永远停在待付款，必须能手工具微信对账补回来
+        if (!admin) return bad(res, 401, '需要商家登录');
+        if (o.status === 'refunded') return bad(res, 409, '该订单已退款，不能再补单');
+        if (o.status !== 'pending') return ok(res, viewOrder(o));
+        if (mode !== 'real' || o.mode !== 'v3') return bad(res, 409, '该订单不是微信支付订单');
+        if (!realReady() || typeof payment.transactionQuery !== 'function') return bad(res, 503, '微信支付未配置，无法查单');
+        let tx;
+        try { tx = await payment.transactionQuery(o.id); } catch { return bad(res, 502, '微信支付查单失败'); }
+        const tradeState = String((tx && tx.trade_state) || '').toUpperCase();
+        if (tradeState !== 'SUCCESS') {
+          return ok(res, Object.assign(viewOrder(o), { tradeState: tradeState || 'UNKNOWN', warning: '微信侧未支付成功（' + (tradeState || '未知') + '），订单保持待付款' }));
+        }
+        if (Number(tx.amount && tx.amount.total) !== Math.round(o.total * 100) || (tx.amount && tx.amount.currency && tx.amount.currency !== 'CNY')) {
+          return bad(res, 409, '查单金额与订单不一致，请人工核对');
+        }
+        if (!safeKey(tx.transaction_id)) return bad(res, 409, '查单结果缺少交易号，请人工核对');
+        o.status = 'paid'; o.paidAt = fmtNow(); o.transactionId = String(tx.transaction_id);
+        if (!o.paymentStartedAt) o.paymentStartedAt = o.paidAt;
+        pushFlow(storage.db, o, { event: 'paid', operator: 'admin', note: '查单补单 ' + o.transactionId });
+        storage.save();
+        return ok(res, viewOrder(o));
       } else if (action === 'mock-notify' && !admin) {
         if (mode !== 'mock' || o.mode !== 'mock') return bad(res, 404, '接口不存在');
         if (o.status === 'pending') { o.status = 'paid'; o.paidAt = fmtNow(); storage.save(); }
@@ -835,8 +1068,9 @@ function createServer({ env = process.env, payment = wpay } = {}) {
         if (!admin) {
           if (act === 'cancel') {
             if (!['applied', 'returning'].includes(r.state)) return bad(res, 409, '当前售后状态不可取消');
-            r.state = 'cancelled'; r.cancelledAt = fmtNow();
+            r.state = 'cancelled'; r.cancelledAt = fmtNow(); r.updatedAt = r.cancelledAt;
             o.status = r.from || 'paid';
+            pushFlow(storage.db, o, { event: 'cancel', operator: 'customer', note: '买家取消售后' });
             storage.save();
           } else if (act === 'return') {
             if (!RETURN_TYPES.includes(saleType)) return bad(res, 409, '该售后类型无需寄回商品');
@@ -844,12 +1078,14 @@ function createServer({ env = process.env, payment = wpay } = {}) {
             const no = text(b.no, 60);
             if (!no) return bad(res, 400, '请填写寄回快递单号');
             r.returnCompany = text(b.company, 40); r.returnNo = no; r.returnAt = fmtNow();
-            r.state = 'received'; r.receivedAt = r.returnAt;
+            r.state = 'received'; r.receivedAt = r.returnAt; r.updatedAt = r.returnAt;
+            pushFlow(storage.db, o, { event: 'return', operator: 'customer', note: '寄回单号 ' + no });
             storage.save();
           } else return bad(res, 400, '缺少售后处理动作');
         } else if (act === 'receive') {
           if (r.state !== 'returning') return bad(res, 409, '仅待寄回的售后单可确认收货');
-          r.state = 'received'; r.receivedAt = fmtNow();
+          r.state = 'received'; r.receivedAt = fmtNow(); r.updatedAt = r.receivedAt;
+          pushFlow(storage.db, o, { event: 'receive', operator: 'admin', note: '确认收到退回商品' });
           storage.save();
         } else if (act === 'ship') {
           if (!['exchange', 'reship'].includes(saleType)) return bad(res, 409, '该售后类型无需寄出商品');
@@ -858,18 +1094,23 @@ function createServer({ env = process.env, payment = wpay } = {}) {
           if (!no) return bad(res, 400, '请填写快递单号');
           r.exchangeCompany = text(b.company, 40); r.exchangeNo = no; r.shippedAt = fmtNow();
           completeAfterSale(o, null, r.from || 'done');
+          pushFlow(storage.db, o, { event: 'ship', operator: 'admin', note: '寄出单号 ' + no });
           storage.save();
         } else if (act === 'refund') {
           if (!MONEY_TYPES.includes(saleType)) return bad(res, 409, '该售后类型不涉及退款');
-          if ('success' === r.state) return bad(res, 409, '该订单已退款完成');
-          if (saleType === 'return' && r.state !== 'received') return bad(res, 409, '请先确认收到退回的商品');
+          // 已完成退款时只允许「线下确认到账」重放（幂等，不重复记流水），其它一律拒绝
+          const replayOffline = b.offline === true && b.confirmOffline === true;
+          if ('success' === r.state && !replayOffline) return bad(res, 409, '该订单已退款完成');
+          // 退货退款必须先收到货；但「二次确认线下到账」时状态已是 processing，放行
+          const confirming = b && b.confirmOffline === true && r.offline && r.offline.voucher;
+          if (saleType === 'return' && r.state !== 'received' && !confirming) return bad(res, 409, '请先确认收到退回的商品');
           r.decidedAt = fmtNow();
           if (text(b.note, 200)) r.note = text(b.note, 200);
           if (b.offline === true || o.mode !== 'v3') {
-            r.state = 'success'; r.channel = 'offline'; r.refundedAt = fmtNow();
-            r.completedAt = r.refundedAt;
-            o.status = 'refunded'; o.refundedAt = r.refundedAt;
-            releaseCoupon(storage.db, o);
+            const off = offlineRefund(storage.db, o, b, 'admin');
+            storage.save();
+            if (off.error) return bad(res, off.status || 400, off.error);
+            if (off.pending) return ok(res, Object.assign(viewOrder(o), { warning: '已登记线下退款凭证，请在真正转出资金后再次点「确认到账」收口' }));
           } else {
             if (!realReady() || typeof payment.refund !== 'function') return bad(res, 503, '微信退款未配置，请改用线下退款');
             let result;
@@ -879,9 +1120,29 @@ function createServer({ env = process.env, payment = wpay } = {}) {
                 totalYuan: yuanOf(o.total), refundYuan: Number(r.amount) || yuanOf(o.total),
                 reason: r.reason
               });
-            } catch { return bad(res, 502, '微信退款申请失败，请到商户平台人工退款'); }
-            applyRefundState(o, result);
-            if (o.status === 'refunded') releaseCoupon(storage.db, o);
+            } catch (e) {
+              r.state = 'processing';
+              r.needsCheck = true;
+              r.channel = 'wechat';
+              r.lastError = '退款接口异常：' + (e && e.message ? e.message : '网络异常');
+              r.updatedAt = fmtNow();
+              pushFlow(storage.db, o, { event: 'uncertain', operator: 'admin', note: r.lastError });
+              storage.save();
+              const q = await queryRefundResult(o, 'admin', '退款接口异常后自动查单');
+              const ov = viewOrder(o);
+              ov.warning = q.event === 'success'
+                ? '退款接口异常，但查单确认退款已成功'
+                : '微信退款接口异常（' + r.lastError + '）。已标记待核实并自动查单，请稍后刷新或点「查询微信退款进度」，切勿直接到商户平台重复退款。';
+              return ok(res, ov);
+            }
+            pushFlow(storage.db, o, { event: 'refund_request', operator: 'admin', note: '提交微信退款 ' + r.outRefundNo });
+            refundSettle(storage.db, o, result, { operator: 'admin', note: '提交微信退款' });
+            storage.save();
+            const ov = viewOrder(o);
+            if (ov.refund && ov.refund.state === 'processing') {
+              ov.warning = '微信已受理退款，正在处理中（到账后会由回调或定时对账自动收口，也可点「查询微信退款进度」）';
+            }
+            return ok(res, ov);
           }
           storage.save();
         } else return bad(res, 400, '缺少售后处理动作');
@@ -1117,6 +1378,38 @@ function createServer({ env = process.env, payment = wpay } = {}) {
       return ok(res, status ? rows.filter(r => r.status === status) : rows);
     }
 
+    /* ---------------- 后台：资金对账（退款流水） ---------------- */
+    if (p === '/api/refund-flows' && method === 'GET') {
+      const current = storage.db;
+      const state = q.get('state') || '';
+      const channel = q.get('channel') || '';
+      const from = fmtTime(q.get('from'));
+      const to = fmtTime(q.get('to'));
+      const keyword = text(q.get('kw'), 40);
+      const page = Math.max(1, Number(q.get('page')) || 1);
+      const size = Math.min(500, Math.max(1, Number(q.get('size')) || 100));
+      const all = (Array.isArray(current.refundFlows) ? current.refundFlows : []).filter(f =>
+        (!state || f.event === state || f.state === state) &&
+        (!channel || f.channel === channel) &&
+        (!from || String(f.at || '') >= from) &&
+        (!to || String(f.at || '') <= to + ' 23:59:59') &&
+        (!keyword || String(f.orderId || '').includes(keyword) || String(f.outRefundNo || '').includes(keyword) || String(f.note || '').includes(keyword))
+      );
+      const sum = { total: 0, success: 0, pending: 0, abnormal: 0, offline: 0 };
+      for (const f of all) {
+        const amt = Number(f.amount) || 0;
+        sum.total += amt;
+        if (f.event === 'success' || f.event === 'offline_confirm') { sum.success += amt; if (f.channel === 'offline') sum.offline += amt; }
+        else if (f.event === 'abnormal' || f.event === 'uncertain') sum.abnormal += amt;
+        else if (f.event === 'processing' || f.event === 'offline_apply' || f.event === 'refund_request') sum.pending += amt;
+      }
+      return ok(res, {
+        list: all.slice((page - 1) * size, page * size).map(f => Object.assign({}, f, { eventText: FLOW_EVENT_TEXT[f.event] || f.event })),
+        total: all.length, page, size, sum,
+        needsCheck: current.orders.filter(o => o.refund && o.refund.needsCheck === true).length
+      });
+    }
+
     /* ---------------- 后台：评价管理 ---------------- */
     const adminReviews = p.match(/^\/api\/reviews(?:\/([A-Za-z0-9_-]{1,64}))?$/);
     if (adminApi && adminReviews) {
@@ -1259,6 +1552,51 @@ function createServer({ env = process.env, payment = wpay } = {}) {
       }
     }
     return bad(res, 404, '接口不存在');
+  }
+  /* 定时对账：微信回调可能丢失，靠回调兜底一定会漏单。这里周期性做两件事：
+   *   1) 退款单处于 processing/abnormal 且超过 30 秒未更新 → 主动 refundQuery 收口；
+   *   2) 订单 pending 且已发起支付超过 2 分钟 → transactionQuery 补单（钱已到、单没转）。
+   * 用 unref() 让定时器不阻止进程退出；定时器里的异常绝不能让服务崩。 */
+  const RECONCILE_MS = Math.max(10000, Number(env.RECONCILE_MS) || 60000);
+  let reconciling = false;
+  async function reconcileOnce() {
+    if (reconciling) return;
+    reconciling = true;
+    try {
+      const now = Date.now();
+      const stale = ms => { const t = Date.parse(String(ms || '').replace(' ', 'T')); return !t || now - t > 30000; };
+      for (const o of storage.db.orders.slice()) {
+        const r = o.refund;
+        if (!r || !r.outRefundNo) continue;
+        if (!['processing', 'abnormal'].includes(r.state)) continue;
+        if (!stale(r.updatedAt || r.appliedAt)) continue;
+        if (mode !== 'real' || o.mode !== 'v3' || !realReady() || typeof payment.refundQuery !== 'function') continue;
+        await queryRefundResult(o, 'system', '定时对账');
+      }
+      for (const o of storage.db.orders.slice()) {
+        if (o.status !== 'pending' || o.mode !== 'v3' || !o.paymentStartedAt) continue;
+        const started = Date.parse(String(o.paymentStartedAt).replace(' ', 'T'));
+        if (!started || now - started < 120000) continue;
+        if (mode !== 'real' || !realReady() || typeof payment.transactionQuery !== 'function') continue;
+        let tx;
+        try { tx = await payment.transactionQuery(o.id); } catch { continue; }
+        if (String((tx && tx.trade_state) || '').toUpperCase() !== 'SUCCESS') continue;
+        if (!safeKey(tx.transaction_id) || Number(tx.amount && tx.amount.total) !== Math.round(o.total * 100)) continue;
+        o.status = 'paid'; o.paidAt = fmtNow(); o.transactionId = String(tx.transaction_id);
+        pushFlow(storage.db, o, { event: 'paid', operator: 'system', note: '定时查单补单' });
+        storage.save();
+      }
+    } catch (e) {
+      console.error('[WuJin] Reconcile failed:', e.code || e.name);
+    } finally {
+      reconciling = false;
+    }
+  }
+  if (env.RECONCILE !== '0') {
+    const timer = setInterval(() => { reconcileOnce().catch(() => {}); }, RECONCILE_MS);
+    if (timer.unref) timer.unref();
+    const kick = setTimeout(() => { reconcileOnce().catch(() => {}); }, 15000);
+    if (kick.unref) kick.unref();
   }
   return http.createServer({ requestTimeout: 30000, headersTimeout: 10000, maxHeaderSize: 8192 }, (req, res) => {
     routes(req, res).catch(e => {

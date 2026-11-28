@@ -2,6 +2,15 @@ const api = require('../../utils/api');
 const after = require('../../utils/aftersale');
 const money = n => Number(n || 0).toFixed(2);
 
+/* 售后进度的一句话说明：只对「钱已退出但还没收口」的状态补充信息 */
+function progressOf(r) {
+  if (r.state === 'processing' && r.channel === 'offline') return '商家已登记线下退款，正在转账，到账后商家确认即完成';
+  if (r.state === 'processing') return '微信已受理退款，到账后会自动更新';
+  if (r.state === 'abnormal') return '退款结果待核实，商家正在与支付渠道核对，请耐心等待';
+  if (r.state === 'failed') return '本次退款未成功，可重新申请售后或联系商家';
+  return '';
+}
+
 Page({
   data: {
     groups: after.GROUPS,
@@ -28,7 +37,10 @@ Page({
         amountText: money(r.amount),
         tone: after.tone(r.state),
         canReturn: r.returnNeeded && r.state === 'returning',
-        canCancel: after.canCancel(r.state)
+        canCancel: after.canCancel(r.state),
+        // 线下退款已登记/待核实：给买家一句可读的进度说明，避免只看到「处理中」反复催
+        progressText: progressOf(r),
+        channelText: r.channel === 'offline' ? '线下退款' : '微信原路退回'
       }));
       this.setData({ loading: false, list }, () => this.applyFilter());
     }).catch(err => {

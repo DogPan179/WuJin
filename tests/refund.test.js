@@ -67,19 +67,30 @@ async function mockStack(t) {
 
 /* 真实支付模式：payment.refund 被调用后由退款回调收口 */
 async function realStack(t) {
-  const state = { jsapi: null, refund: null, query: null, notify: null, eventType: 'TRANSACTION.SUCCESS' };
+  const state = {
+    jsapi: null, refund: null, query: null, notify: null, eventType: 'TRANSACTION.SUCCESS',
+    refundError: null, refundResult: { status: 'PROCESSING', refund_id: '50300fixture' },
+    queryResult: { status: 'SUCCESS', refund_id: '50300fixture' },
+    tx: null, txResult: null
+  };
   const payment = {
     async code2session(code) { return 'openid_' + code; },
     isReady: () => true,
     cfg: () => ({ appid: APPID, mchid: MCHID }),
     jsapi: async opts => { state.jsapi = opts; return { package: 'prepay_id=fixture' }; },
-    refund: async opts => { state.refund = opts; return { status: 'PROCESSING', refund_id: '50300fixture' }; },
-    refundQuery: async no => { state.query = no; return { status: 'SUCCESS', refund_id: '50300fixture' }; },
+    refund: async opts => {
+      state.refund = opts;
+      if (state.refundError) throw new Error(state.refundError);
+      return state.refundResult;
+    },
+    refundQuery: async no => { state.query = no; if (state.queryError) throw new Error(state.queryError); return state.queryResult; },
+    transactionQuery: async no => { state.tx = no; if (state.txError) throw new Error(state.txError); return state.txResult; },
     verifyNotify: () => ({ event_type: state.eventType, resource: { ciphertext: 'x', nonce: 'abcdefghijkl', associated_data: '' } }),
     decryptResource: () => state.notify
   };
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'wujin-refund-real-'));
-  const server = createServer({ env: { ...ENV, MOCK_PAY: '0', DATA_DIR: dir }, payment });
+  // 关掉定时对账，避免测试里后台任务抢着查单影响断言
+  const server = createServer({ env: { ...ENV, MOCK_PAY: '0', DATA_DIR: dir, RECONCILE: '0' }, payment });
   await new Promise((resolve, reject) => server.once('error', reject).listen(0, '127.0.0.1', resolve));
   const origin = 'http://127.0.0.1:' + server.address().port;
   t.after(async () => {
@@ -173,14 +184,38 @@ test('退款：买家申请 → 商家拒绝 → 订单恢复待发货，可再�
   assert.equal(second.refund.outRefundNo, paid.id + 'R2', '再次申请生成新的退款单号');
 });
 
-test('退款：商家同意（线下登记）→ 订单已退款，不再可申请', async t => {
+test('退款：线下退款必须两段式（登记凭证 → 确认到账）', async t => {
   const { req, okData, login, paidOrder } = await mockStack(t);
   const auth = await login('buyer');
   const paid = await paidOrder(auth);
   await okData('/api/orders/' + paid.id + '/refund', { auth, body: { reason: '尺寸/型号拍错' } });
 
+  // 第一段：没有凭证号一律拒绝，绝不能一点就标已退款
+  const noVoucher = await req('/api/orders/' + paid.id + '/refund', {
+    auth: BASIC, body: { decision: 'agree', offline: true }
+  });
+  assert.equal(noVoucher.status, 400, '线下退款必须登记凭证号');
+
+  // 登记凭证：进入「退款处理中」，订单仍是退款中，还没退钱
+  const pending = await okData('/api/orders/' + paid.id + '/refund', {
+    auth: BASIC, body: { decision: 'agree', offline: true, offlineChannel: 'wechat', offlineVoucher: '4200001234567890' }
+  });
+  assert.equal(pending.status, 'refunding', '登记后仍是退款中，等真正到账');
+  assert.equal(pending.refund.state, 'processing');
+  assert.equal(pending.refund.channel, 'offline');
+  assert.equal(pending.refund.offlineVoucher, '4200001234567890');
+  assert.equal(pending.refund.offlineChannelText, '微信商户平台');
+  assert.ok(pending.warning, '要提示还需要确认到账');
+  assert.equal(pending.refund.refundedAt, '');
+
+  // 第二段：凭证号对不上不许确认
+  const mismatch = await req('/api/orders/' + paid.id + '/refund', {
+    auth: BASIC, body: { decision: 'agree', offline: true, confirmOffline: true, offlineVoucher: 'WRONG-0001' }
+  });
+  assert.equal(mismatch.status, 409);
+
   const refunded = await okData('/api/orders/' + paid.id + '/refund', {
-    auth: BASIC, body: { decision: 'agree', note: '已原路退回' }
+    auth: BASIC, body: { decision: 'agree', offline: true, confirmOffline: true, offlineVoucher: '4200001234567890' }
   });
   assert.equal(refunded.status, 'refunded');
   assert.equal(refunded.refund.state, 'success');
@@ -188,7 +223,13 @@ test('退款：商家同意（线下登记）→ 订单已退款，不再可申�
   assert.ok(refunded.refund.refundedAt);
   assert.equal(refunded.refundable, false);
   assert.equal((await req('/api/orders/' + paid.id + '/refund', { auth, body: { reason: '不想要了' } })).status, 409);
+  // 幂等：重复确认到账不再刷流水（同一笔钱只能算一次），第二次仍返回 200
+  const replay = await req('/api/orders/' + paid.id + '/refund', { auth: BASIC, body: { decision: 'agree', offline: true, confirmOffline: true, offlineVoucher: '4200001234567890' } });
+  assert.equal(replay.status, 200, JSON.stringify(replay.body));
   assert.equal((await req('/api/orders/' + paid.id + '/refund', { auth: BASIC, body: { decision: 'agree' } })).status, 409);
+  const flows = await okData('/admin/api/refund-flows?size=50', { auth: BASIC });
+  const confirms = flows.list.filter(f => f.orderId === paid.id && f.event === 'offline_confirm');
+  assert.equal(confirms.length, 1, '重复确认到账只记一条流水');
 });
 
 test('退款：真实支付下调用微信退款接口，回调置已退款', async t => {
@@ -257,6 +298,114 @@ test('退款：微信退款失败回退订单状态，可用 sync 查询结果',
   assert.equal(state.query, applied.refund.outRefundNo);
   assert.equal(synced.status, 'refunded', 'sync 拉到成功结果后收口');
   assert.equal((await req('/api/orders/' + paid.id + '/refund', { auth: BASIC, body: { decision: 'sync' } })).status, 409, '已退款订单不再重复处理');
+});
+
+test('退款：微信接口异常不置失败，转为待核实并自动查单', async t => {
+  const { req, okData, login, paidOrder, state } = await realStack(t);
+  const auth = await login('buyer');
+  const paid = await paidOrder(auth);
+  await okData('/api/orders/' + paid.id + '/refund', { auth, body: { reason: '商品破损' } });
+
+  // 模拟「提交退款时网关超时」：钱可能已经退出去了
+  state.refundError = 'socket hang up';
+  state.queryResult = { status: 'PROCESSING', refund_id: '50300fixture' };
+  const res = await req('/api/orders/' + paid.id + '/refund', { auth: BASIC, body: { decision: 'agree' } });
+  assert.equal(res.status, 200, '接口异常不能让商家以为退款失败而重复操作');
+  const order = res.body.data;
+  assert.equal(order.status, 'refunding', '订单仍锁在退款中');
+  assert.equal(order.refund.state, 'processing');
+  assert.equal(order.refund.needsCheck, true);
+  assert.equal(state.query, order.refund.outRefundNo, '异常后自动查单对账');
+  assert.match(String(order.warning), /切勿.*重复退款|待核实/);
+  assert.equal(order.refundable, false, '待核实时不允许再次发起');
+
+  // 查单确认成功后才收口
+  state.refundError = null;
+  state.queryResult = { status: 'SUCCESS', refund_id: '50300fixture' };
+  const synced = await okData('/api/orders/' + paid.id + '/refund', { auth: BASIC, body: { decision: 'sync' } });
+  assert.equal(synced.status, 'refunded');
+  assert.equal(synced.refund.state, 'success');
+  assert.equal(synced.refund.needsCheck, false);
+});
+
+test('退款：ABNORMAL 独立成态，不回退订单，允许人工核实后收口', async t => {
+  const { okData, login, paidOrder, notifyRefund } = await realStack(t);
+  const auth = await login('buyer');
+  const paid = await paidOrder(auth);
+  const applied = await okData('/api/orders/' + paid.id + '/refund', { auth, body: { reason: '商品破损' } });
+  await okData('/api/orders/' + paid.id + '/refund', { auth: BASIC, body: { decision: 'agree' } });
+
+  const abnormal = await notifyRefund({
+    eventType: 'REFUND.ABNORMAL',
+    event: { out_trade_no: paid.id, out_refund_no: applied.refund.outRefundNo, refund_id: '50300fixture', mchid: MCHID, refund_status: 'ABNORMAL' }
+  });
+  assert.equal(abnormal.status, 200, JSON.stringify(abnormal.body));
+  const after = await okData('/api/orders/' + paid.id, { auth });
+  assert.equal(after.refund.state, 'abnormal', 'ABNORMAL 不能和 CLOSED 一样当失败');
+  assert.equal(after.status, 'refunding', '钱可能已出，订单不能退回待发货');
+  assert.equal(after.refund.needsCheck, true);
+  assert.equal(after.refundable, true, '异常单允许重新走售后流程');
+
+  // 人工核实钱其实退成功了：REFUND.SUCCESS 必须能收口（旧代码这里会被幂等挡掉）
+  const ok = await notifyRefund({
+    eventType: 'REFUND.SUCCESS',
+    event: { out_trade_no: paid.id, out_refund_no: applied.refund.outRefundNo, refund_id: '50300fixture', mchid: MCHID, refund_status: 'SUCCESS' }
+  });
+  assert.equal(ok.status, 200, JSON.stringify(ok.body));
+  const done = await okData('/api/orders/' + paid.id, { auth });
+  assert.equal(done.status, 'refunded');
+  assert.equal(done.refund.state, 'success');
+});
+
+test('支付：回调丢失时后台可查单补单', async t => {
+  const { req, okData, login, state } = await realStack(t);
+  const auth = await login('buyer');
+  const created = await okData('/api/orders', { auth, body: orderBody });
+  await okData('/api/orders/' + created.id + '/pay', { auth, body: {} });
+
+  // 微信侧已支付成功，但回调丢了，本地仍是待付款
+  state.txResult = {
+    trade_state: 'SUCCESS', transaction_id: '42000lostnotify',
+    amount: { total: Math.round(created.total * 100), currency: 'CNY' }
+  };
+  const fixed = await okData('/api/orders/' + created.id + '/payquery', { auth: BASIC, body: {} });
+  assert.equal(state.tx, created.id);
+  assert.equal(fixed.status, 'paid');
+  assert.equal(fixed.transactionId, undefined, '交易号属内部字段，不对外暴露');
+
+  // 已支付订单再查单是幂等的
+  const again = await okData('/api/orders/' + created.id + '/payquery', { auth: BASIC, body: {} });
+  assert.equal(again.status, 'paid');
+
+  // 买家不能查单
+  const denied = await req('/api/orders/' + created.id + '/payquery', { auth, body: {} });
+  assert.equal(denied.status, 401);
+});
+
+test('资金对账：后台可查退款流水与待核实数量', async t => {
+  const { okData, login, paidOrder } = await mockStack(t);
+  const auth = await login('buyer');
+  const paid = await paidOrder(auth);
+  await okData('/api/orders/' + paid.id + '/refund', { auth, body: { reason: '不想要了' } });
+  await okData('/api/orders/' + paid.id + '/refund', {
+    auth: BASIC, body: { decision: 'agree', offline: true, offlineVoucher: 'FLOW-0001' }
+  });
+  await okData('/api/orders/' + paid.id + '/refund', {
+    auth: BASIC, body: { decision: 'agree', offline: true, confirmOffline: true, offlineVoucher: 'FLOW-0001' }
+  });
+
+  const flows = await okData('/admin/api/refund-flows', { auth: BASIC });
+  assert.ok(flows.total >= 3, '申请/登记/确认到账都要留痕');
+  assert.ok(flows.list.every(f => f.orderId === paid.id));
+  assert.ok(flows.list.some(f => f.event === 'offline_apply'));
+  assert.ok(flows.list.some(f => f.event === 'offline_confirm'));
+  assert.equal(typeof flows.sum.success, 'number');
+  assert.ok(flows.sum.success > 0, '成功退款金额要能汇总出来');
+  assert.equal(flows.needsCheck, 0);
+
+  const filtered = await okData('/admin/api/refund-flows?state=offline_confirm', { auth: BASIC });
+  assert.equal(filtered.total, 1);
+  assert.equal((await okData('/admin/api/refund-flows?kw=' + paid.id, { auth: BASIC })).total, flows.total);
 });
 
 test('退款：可退窗口 = 待发货/待收货/确认收货 7 天内', () => {

@@ -97,7 +97,7 @@ Page({
         shippingNo: (o.shipping && o.shipping.no) || '',
         refund: rf,
         refundable: (o.afterSaleOpen === true || o.refundable === true)
-          && (!rf || rf.state === 'rejected' || rf.state === 'failed' || rf.state === 'cancelled')
+          && (!rf || rf.state === 'rejected' || rf.state === 'failed' || rf.state === 'cancelled' || rf.state === 'abnormal')
       })
     });
   },

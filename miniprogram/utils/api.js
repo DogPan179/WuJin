@@ -21,7 +21,7 @@ const AFTER_SALE_TYPES = [
 /* 售后单状态文案（服务端 refundView.stateText 同口径） */
 const AFTER_SALE_STATE_TEXT = {
   applied: '待商家处理', returning: '待买家寄回', received: '待商家处理',
-  processing: '退款处理中', success: '售后完成', rejected: '商家已拒绝',
+  processing: '退款处理中', abnormal: '退款结果待核实', success: '售后完成', rejected: '商家已拒绝',
   failed: '退款失败', cancelled: '售后已取消'
 };
 

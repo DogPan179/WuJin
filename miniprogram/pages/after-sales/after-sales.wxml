@@ -25,6 +25,7 @@
           <view class="nm">{{item.itemTitle || '订单商品'}}</view>
           <view class="meta">{{item.typeText}} · 共{{item.itemCount}}件</view>
           <view class="rs">原因：{{item.reason}}</view>
+          <view class="rs" wx:if="{{item.progressText}}">{{item.progressText}}</view>
         </view>
         <view class="amt">
           <text class="lb">{{item.amount > 0 ? '退款' : '售后'}}</text>

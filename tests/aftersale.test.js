@@ -119,7 +119,11 @@ test('售后：退货退款需先寄回，商家确认收货后线下退款收�
   assert.match(early.body.error, /退回的商品/);
 
   await s.buyerAct(auth, paid.id, { action: 'return', company: '中通快递', no: 'ZT120000' });
-  const refunded = await s.dealerAct(paid.id, { action: 'refund', note: '已收到退货' });
+  // 线下退款两段式：先登记凭证（仍处理中），再确认到账
+  const pending = await s.dealerAct(paid.id, { action: 'refund', note: '已收到退货', offline: true, offlineVoucher: 'BANK20261129001' });
+  assert.equal(pending.afterSale.state, 'processing');
+  assert.equal(pending.status, 'refunding');
+  const refunded = await s.dealerAct(paid.id, { action: 'refund', offline: true, confirmOffline: true, offlineVoucher: 'BANK20261129001' });
   assert.equal(refunded.afterSale.state, 'success');
   assert.equal(refunded.afterSale.channel, 'offline');
   assert.equal(refunded.status, 'refunded');
@@ -199,8 +203,10 @@ test('售后：类型与权限校验，客户不能调用商家动作', async t 
   const fake = await s.req('/api/orders/' + paid.id + '/aftersale', { auth, body: { scope: 'admin', action: 'refund' } });
   assert.equal(fake.status, 401);
   // 仅退款单可直接由商家发起退款（等价于同意），退货退款则必须先进收货完成
-  const direct = await s.dealer(paid.id, { decision: 'agree', offline: true });
-  assert.equal(direct.status, 'refunded');
+  const direct = await s.dealer(paid.id, { decision: 'agree', offline: true, offlineVoucher: 'CASH-0001' });
+  assert.equal(direct.status, 'refunding', '登记凭证后仍需二次确认到账');
+  const done = await s.dealer(paid.id, { decision: 'agree', offline: true, confirmOffline: true, offlineVoucher: 'CASH-0001' });
+  assert.equal(done.status, 'refunded');
   const late = await s.req('/api/orders/' + paid.id + '/aftersale', { auth: s.BASIC, body: { scope: 'admin', action: 'refund' } });
   assert.equal(late.status, 409, '已完成的售后不能重复退款');
 

@@ -165,6 +165,13 @@ function refundQuery(outRefundNo) {
   return request('GET', '/v3/refund/domestic/refunds/' + encodeURIComponent(outRefundNo));
 }
 
+/* 按商户订单号查询交易单：支付回调丢失时补单对账用（trade_state=SUCCESS 即已支付） */
+function transactionQuery(outTradeNo, mchid) {
+  const id = mchid || cfg().mchid;
+  return request('GET', '/v3/pay/transactions/out-trade-no/' + encodeURIComponent(outTradeNo) +
+    '?mchid=' + encodeURIComponent(id));
+}
+
 /* 小程序登录凭证换取 openid */
 function code2session(code, appid = process.env.WX_APPID || cfg().appid, secret = process.env.WX_APP_SECRET || process.env.WXPAY_SECRET) {
   if (!appid || !secret) return Promise.reject(new Error('WeChat login is not configured'));
@@ -226,4 +233,4 @@ function decryptResource(resource) {
   return JSON.parse(out.toString('utf8'));
 }
 
-module.exports = { cfg, isReady, jsapi, refund, refundQuery, refundNotifyUrl, code2session, verifyNotify, decryptResource, platformVerifier, nonce };
+module.exports = { cfg, isReady, jsapi, refund, refundQuery, transactionQuery, refundNotifyUrl, code2session, verifyNotify, decryptResource, platformVerifier, nonce };

@@ -77,6 +77,8 @@
       <view class="irow" wx:if="{{order.refund.returnNo}}"><text class="k">寄回单号</text><text class="v">{{order.refund.returnCompany}} {{order.refund.returnNo}}</text></view>
       <view class="irow" wx:if="{{order.refund.exchangeNo}}"><text class="k">换货单号</text><text class="v">{{order.refund.exchangeCompany}} {{order.refund.exchangeNo}}</text></view>
       <view class="irow" wx:if="{{order.refund.appliedAt}}"><text class="k">申请时间</text><text class="v">{{order.refund.appliedAt}}</text></view>
+      <view class="irow" wx:if="{{order.refund.offlineVoucher}}"><text class="k">线下凭证</text><text class="v">{{order.refund.offlineChannelText}} {{order.refund.offlineVoucher}}</text></view>
+      <view class="irow" wx:if="{{order.refund.state == 'abnormal'}}"><text class="k">进度说明</text><text class="v">退款结果待商家核实，核实后会更新到账状态</text></view>
       <view class="irow" wx:if="{{order.refund.refundedAt}}"><text class="k">退款时间</text><text class="v">{{order.refund.refundedAt}}</text></view>
       <view class="irow" wx:if="{{order.refund.completedAt && !order.refund.refundedAt}}"><text class="k">完成时间</text><text class="v">{{order.refund.completedAt}}</text></view>
     </view>
