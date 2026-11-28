@@ -27,6 +27,48 @@
 4. `sudo systemctl restart wujin.service`，随后验证 `NRestarts=0`、`journalctl` 无异常。
 5. 冒烟：`/api/ping` 必须仍是 `{"mode":"real","mock":false}`；`/admin/` 未认证 401、认证后 200。
 
+## 2026-11-29 发布（退款资金链路修复 + 个人中心头像昵称）
+
+发布包时间戳 `20261129-041545`，来源 = 本地 `main` 的 `HEAD`（git blob，**非**工作区文件，避免 CRLF 差异），覆盖 8 个文件（`server/{index.js,auth.js,seed.js,site.js,wechatpay.js}`、`admin/{index.html,assets/admin.js,assets/admin.css}`）。
+
+发布前线上是 2026-11-27 的版本（`server/index.js` 67928 字节、`admin.js` 88128 字节），落后两个提交：`8291844`（售后退款资金链路修复）与 `fae78ea`（个人中心自填头像与昵称）。
+
+- 备份：`state-20261129-041545.tar.gz`（5455B）、`app-20261129-041545.tar.gz`（64739B）、`wujin.env-20261129-041545`
+- 安装后 sha256：
+  - `server/index.js` = `7f785ff8e1cc374fc26da7ec3304b679b4e46951590480edc98d64146f572d3b`（92214 字节）
+  - `server/auth.js` = `a991fa34fdc8407c0ff270f5217f03c93c6a792162f61a824c23abd3759e02f8`
+  - `server/seed.js` = `4da99f6198304abb05faad4d2d914deb4600e563d2cfac90eb65b175d3324e36`
+  - `server/site.js` = `8262d7801daeaeacafb86bb6454051300ce5c27d9c4b4c36870d2131533a66f2`
+  - `server/wechatpay.js` = `00b51e49db332b05be6c9a207d18ff898c1ad21265cd60f57f8d80dfe8e6f4f7`
+  - `admin/index.html` = `e67d48730037dd941a5018854525ba90abe973b2c3a06eee376d30eb8ec319d4`（24169 字节）
+  - `admin/assets/admin.js` = `de36edcb56e4662bb53e74feca427f5148991d61ee165e94fa60779196b9a93d`（107860 字节）
+  - `admin/assets/admin.css` = `ab599c2988eac5c6457ebe69e0b2fe1040b2a034a9023989766053cc38b43393`（17322 字节）
+- 本地与线上 sha256 逐一比对一致；`/tmp/wujin-release-20261129-041545` 安装后已删除
+- `systemctl restart wujin` 后 `ActiveState=active`、`NRestarts=0`、`ActiveEnterTimestamp=Sun 2026-11-29 04:15:48 CST`，journal 仅 `[WuJin Mall] Listening on 127.0.0.1:3000`
+- 数据结构：首次启动自动补齐 `refundFlows`、`customers` 两个空集合；`db.json` 现为 `{cats 8, goods 10, orders 61, addresses 1, favorites 10, reviews 0, coupons 0, userCoupons 0, refundFlows 0, customers 0}`，既有 61 条订单未改动
+- 冒烟（内网 127.0.0.1:3000 与公网 https://zxwjddgj.work 各一轮）：
+  - `/api/ping` → `{"mode":"real","mock":false}`（真实支付配置未受影响）
+  - `/api/site` 200、`/api/goods` 返回 10 个商品
+  - `/api/my/profile`、`/api/my/after-sales`、匿名 `POST /api/upload` 均 401
+  - 后台 BASIC 认证后 `/admin/api/orders`、`/admin/api/goods`、`/admin/api/site`、`/admin/api/reviews`、`/admin/api/refund-flows` 全部 200（新的资金对账接口已在线上）
+  - `/admin/` 未认证 401；认证后 `/admin/assets/admin.js` 200 且含「资金对账」面板与「售后」字样 19 处
+- 生产真实支付未触发任何退款：线上未新建订单，也未调用微信退款接口
+
+### 上传图片的读取链路（本次发布顺带核实，结论：符合设计）
+
+冒烟上传的 70 字节测试 PNG 写盘成功（`wujin:wujin 0600`），随后分别用三种方式取：
+
+| 请求 | 结果 |
+| --- | --- |
+| 匿名 `GET /uploads/<name>` | 404 |
+| BASIC `GET /admin/uploads/<name>` | 200 |
+| BASIC `GET /uploads/<name>`（该文件未被商品/站点/头像引用） | 404 |
+| 公网 BASIC `GET /admin/uploads/<name>` | 200 |
+
+结论：匿名 404 是 `publicUpload()`（server/index.js:459-465）的**白名单设计**——只有被上架商品、站点图片配置或 `db.customers[].avatar` 引用的文件才允许免登录访问；`/admin/uploads/` 需 BASIC 认证即可读全部上传件。头像保存到 `customers` 后会被同一条白名单放行（`tests/profile.test.js` 的「头像保存后匿名可读」用例覆盖，断言 `content-type: image/png`）。
+
+冒烟写入的测试图与 `/tmp/wujin-release-*` 临时目录均已删除（`uploads` 现为空目录，`db.json` 无引用，`customers` 仍为 0 条）。
+
 ## 2026-11-27 发布（退款/售后功能上线）
 
 发布包时间戳 `20261127-075659`，覆盖 8 个文件（`server/{index.js,auth.js,seed.js,site.js,wechatpay.js}`、`admin/{index.html,assets/admin.js,assets/admin.css}`）。
