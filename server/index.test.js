@@ -259,6 +259,20 @@ test('site copy is publicly readable but only editable by the shop admin', async
   assert.equal((await save({ 'brand.logoImage': '' })).body.data.values['brand.logoImage'], '');
   assert.equal((await req(logo)).status, 404);
 
+  // 客服电话可改；提示前缀可留空（optional），普通文案仍不允许留空
+  assert.equal(admin.schema.groups.find(g => g.key === 'shop').fields.find(f => f.key === 'shop.servicePhone').max, 20);
+  assert.equal((await save({ 'shop.servicePhone': '400-888-6666' })).status, 200);
+  assert.equal((await req('/api/site')).body.data.values['shop.servicePhone'], '400-888-6666');
+  assert.equal((await save({ 'shop.serviceTipPrefix': '客服电话：' })).body.data.values['shop.serviceTipPrefix'], '客服电话：');
+  assert.equal((await save({ 'shop.serviceTipPrefix': '' })).body.data.values['shop.serviceTipPrefix'], '');
+  assert.equal((await save({ 'shop.servicePhone': '' })).body.error, '客服电话 不能留空');
+  assert.equal((await save({ 'shop.servicePhone': 'abc' })).body.error, '客服电话 只能由 5–20 位数字与空格 + - ( ) 组成');
+  assert.equal((await save({ 'shop.servicePhone': '1234' })).body.error, '客服电话 只能由 5–20 位数字与空格 + - ( ) 组成');
+  const phoneField = admin.schema.groups.find(g => g.key === 'shop').fields.find(f => f.key === 'shop.servicePhone');
+  assert.equal(typeof phoneField.pattern, 'string');
+  assert.ok(phoneField.pattern.length > 0);
+  assert.equal((await save({ 'shop.servicePhone': '  123 456 7890  ' })).body.data.values['shop.servicePhone'], '123 456 7890');
+
   await close();
   const reopened = await fixture(t, { DATA_DIR: dir });
   const persisted = (await reopened.req('/api/site')).body.data;

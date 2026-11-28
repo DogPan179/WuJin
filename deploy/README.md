@@ -21,7 +21,7 @@ sudo test -e /etc/wujin/wujin.env || sudo install -o root -g root -m 0600 deploy
 sudoedit /etc/wujin/wujin.env
 ```
 
-Storefront copy and images are edited in the admin UI at `/admin/` (「文案与图片」); they are stored in the state directory database, so state backups protect them. No extra file is needed.
+Storefront copy and images are edited in the admin UI at `/admin/` (「文案与图片」), and the customer service phone number on the dedicated 「客服设置」 page; both are stored in the state directory database, so state backups protect them. No extra file is needed.
 
 In the installed environment file set:
 

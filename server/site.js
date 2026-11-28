@@ -138,15 +138,22 @@ const SITE_GROUPS = [
   {
     key: 'shop', label: '客服',
     fields: [
-      { key: 'shop.servicePhone', label: '客服电话', max: 20, default: '400-000-0000' },
-      { key: 'shop.serviceTipPrefix', label: '客服提示前缀', max: 20, default: '' }
+      { key: 'shop.servicePhone', label: '客服电话', max: 20, default: '400-000-0000', hint: '手机号或 400 号码，支持数字与 - + ( ) 空格；「客服设置」页同样可改',
+        pattern: '^[0-9+\\-() ]{5,20}$', patternError: '客服电话 只能由 5–20 位数字与空格 + - ( ) 组成' },
+      // 提示前缀默认为空，允许后台清空（optional：空串合法）
+      { key: 'shop.serviceTipPrefix', label: '客服提示前缀', max: 20, default: '', optional: true, hint: '显示在客服电话前面的文字，如「客服电话：」；留空表示只显示号码' }
     ]
   }
 ];
 
 const SITE_FIELDS = [];
 SITE_GROUPS.forEach(group => {
-  group.fields.forEach(field => SITE_FIELDS.push(Object.assign({ type: 'text' }, field, { group: group.key, groupLabel: group.label })));
+  group.fields.forEach(field => {
+    const def = Object.assign({ type: 'text' }, field, { group: group.key, groupLabel: group.label });
+    // pattern 只在加载时编译一次；源码保留在字段上，供 schema 透出给后台做即时校验
+    if (def.pattern) def.re = new RegExp(def.pattern);
+    SITE_FIELDS.push(def);
+  });
 });
 
 const SITE_MAP = {};
@@ -188,7 +195,9 @@ function siteSchema() {
         hint: field.hint || '',
         type: field.type || 'text',
         max: field.max,
-        default: field.default
+        default: field.default,
+        pattern: field.pattern || '',
+        patternError: field.patternError || ''
       }))
     }))
   };
@@ -216,9 +225,13 @@ function validateSiteValues(body, canonicalImage) {
       continue;
     }
     const value = raw.replace(/\r\n?/g, '\n').trim();
-    if (!value) return { error: field.label + ' 不能留空' };
+    if (!value) {
+      if (field.optional) { values[key] = ''; continue; }
+      return { error: field.label + ' 不能留空' };
+    }
     if (value.length > field.max) return { error: field.label + ' 最多 ' + field.max + ' 个字符' };
     if (CONTROL_CHARS.test(value)) return { error: field.label + ' 含有不可用字符' };
+    if (field.re && !field.re.test(value)) return { error: field.patternError || field.label + ' 格式不正确' };
     values[key] = value;
   }
   return { values };

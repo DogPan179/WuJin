@@ -12,7 +12,7 @@
   <p id="modeLine">加载中…</p>
   <div class="chips">
     <span class="hchip o">数据看板</span><span class="hchip">商品管理</span><span class="hchip">新建/编辑商品</span>
-    <span class="hchip">分类管理</span><span class="hchip">订单管理</span><span class="hchip">支付设置</span>
+    <span class="hchip">分类管理</span><span class="hchip">订单管理</span><span class="hchip">支付设置</span><span class="hchip">客服设置</span>
     <span class="hchip">对接微信支付 v3 · 真实 API</span>
   </div>
 </header>
@@ -31,6 +31,7 @@
       <div class="mi" data-t="coupons" data-title="优惠券管理"><span class="em">🎟️</span>优惠券管理</div>
       <div class="mi" data-t="pay" data-title="支付设置"><span class="em">💳</span>支付设置</div>
       <div class="mi" data-t="copy" data-title="文案与图片"><span class="em">✍️</span>文案与图片</div>
+      <div class="mi" data-t="service" data-title="客服设置"><span class="em">☎️</span>客服设置</div>
     </nav>
     <div class="side-foot">
       <div class="mode"><i></i><span id="footMode">…</span></div>
@@ -304,6 +305,50 @@
         </div>
       </div>
     </section>
+
+    <!-- ===== 客服设置 ===== -->
+    <section class="sec" id="sec-service">
+      <div class="banner-i"><span class="ic">☎️</span>
+        <div>这里修改小程序端展示与拨打的<b>客服电话</b>：小程序「我的 → 客服电话」「设置 → 联系客服」两处同步读取。
+        保存后立即生效（小程序下次进入或 5 分钟内缓存过期刷新）。电话同时会写入 App 内的拨打入口，请填写真实可接听的号码。</div>
+      </div>
+      <div class="form-card">
+        <h3>客服联系方式<span class="sub" id="svcSub">加载中…</span></h3>
+        <div class="desc" id="svcState">—</div>
+        <div class="fgrid" style="margin-top:16px">
+          <div class="fld full">
+            <label for="svcPhone">客服电话 <b>*</b></label>
+            <input class="inp" id="svcPhone" maxlength="20" placeholder="例如 400-000-0000 或 13800138000" autocomplete="off">
+            <div class="hint" id="svcPhoneHint">支持数字与 <code>-</code> <code>+</code> <code>(</code> <code>)</code> 空格，长度 5–20 位；保存后小程序端「客服电话」「联系客服」同时更新。</div>
+          </div>
+          <div class="fld full">
+            <label for="svcPrefix">客服提示前缀<span class="cp-tip">选填</span></label>
+            <input class="inp" id="svcPrefix" maxlength="20" placeholder="例如 客服电话：">
+            <div class="hint">显示在号码前面的固定文字，留空则只显示号码。</div>
+          </div>
+        </div>
+        <div class="acts">
+          <button class="btn pri" style="height:42px;padding:0 30px" id="btnSvcSave">保存客服设置</button>
+          <button class="btn gh" style="height:42px;padding:0 24px" id="btnSvcReload">重新加载</button>
+          <button class="btn bl" style="height:42px;padding:0 24px" id="btnSvcReset">恢复默认号码</button>
+          <span class="ping" id="svcPing"></span>
+        </div>
+      </div>
+      <div class="form-card">
+        <h3>小程序端效果预览</h3>
+        <div class="desc">保存后以下两处会同步显示新的号码（预览为静态示意，实际以小程序端为准）。</div>
+        <div class="svc-prev">
+          <div class="svc-phone">
+            <div class="svc-ph-top"><span class="svc-ph-tab"></span><span class="svc-ph-title">我的</span></div>
+            <div class="svc-ph-row"><span class="svc-ph-em">📞</span><span class="svc-ph-lb">客服电话</span><span class="svc-ph-val" id="svcPrevMine">—</span><span class="svc-ph-arr">›</span></div>
+            <div class="svc-ph-row"><span class="svc-ph-em">💬</span><span class="svc-ph-lb">联系客服</span><span class="svc-ph-val" id="svcPrevSettings">—</span><span class="svc-ph-arr">›</span></div>
+          </div>
+        </div>
+        <div class="hint" style="line-height:1.9">
+          提示：《用户服务协议》《隐私政策》正文中的客服电话来自 <code>miniprogram/utils/legal.js</code> 的 <code>META.contactPhone</code>，与本页不是同一份数据；
+          若对外公布的号码变更，请同时更新该文件并提升 <code>utils/privacy.js</code> 的 <code>VERSION</code>，以便重新征求用户同意。
+        </div>
+      </div>
     </section>
 
   </div>

@@ -313,6 +313,7 @@ function go(t) {
   if (t === 'coupons') renderCoupons();
   if (t === 'new' && !S.editingId) { /* 保持表单 */ }
   if (t === 'copy') loadCopy(false);
+  if (t === 'service') loadService(false);
 }
 
 /* ================= 数据看板 ================= */
@@ -1553,6 +1554,155 @@ function resetCopy() {
   });
 }
 
+/* ================= 客服设置（shop.servicePhone / shop.serviceTipPrefix） ================= */
+const SVC_PHONE_KEY = 'shop.servicePhone';
+const SVC_PREFIX_KEY = 'shop.serviceTipPrefix';
+const SVC_PHONE_RE = /^[0-9+\-() ]{5,20}$/;   // 服务端 schema 未给 pattern 时的兜底
+let MAX_PHONE = 20;
+let SVC = null;            // { server:{phone,prefix}, defs:{phone,prefix}, re, reErr, updatedAt }
+let svcHintHtml = null;    // 电话输入框下方提示的原始 HTML（出错时临时替换）
+
+function svcPhoneError(v) {
+  const s = String(v == null ? '' : v).trim();
+  if (!s) return '请填写客服电话';
+  if (s.length > MAX_PHONE) return '客服电话最多 ' + MAX_PHONE + ' 个字符';
+  const re = (SVC && SVC.re) || SVC_PHONE_RE;
+  if (!re.test(s)) return (SVC && SVC.reErr) || '只能包含数字与 - + ( ) 空格，长度 5–20 位';
+  return '';
+}
+function svcPending() {
+  const out = {};
+  if (!SVC) return out;
+  const phone = $('svcPhone').value.trim(), prefix = $('svcPrefix').value.trim();
+  if (phone !== SVC.server.phone) out[SVC_PHONE_KEY] = phone;
+  if (prefix !== SVC.server.prefix) out[SVC_PREFIX_KEY] = prefix;
+  return out;
+}
+function renderSvcPreview() {
+  const phone = $('svcPhone').value.trim(), prefix = $('svcPrefix').value.trim();
+  $('svcPrevMine').textContent = phone || '未配置';
+  $('svcPrevSettings').textContent = phone ? (prefix + phone) : '未配置';
+}
+function markSvcDirty() {
+  const hint = $('svcPhoneHint');
+  if (svcHintHtml == null) svcHintHtml = hint.innerHTML;
+  const err = svcPhoneError($('svcPhone').value);
+  if (err) {
+    hint.textContent = '✕ ' + err;
+    hint.style.color = '#E5484D';
+  } else {
+    hint.innerHTML = svcHintHtml;
+    hint.style.color = '';
+  }
+  const n = Object.keys(svcPending()).length, st = $('svcState');
+  st.textContent = n ? '有 ' + n + ' 项修改尚未保存（小程序端仍是旧号码）' : '已与服务端同步';
+  st.style.color = n ? '#C77700' : '';
+  renderSvcPreview();
+}
+function renderSvc() {
+  $('svcPhone').value = SVC.server.phone || '';
+  $('svcPrefix').value = SVC.server.prefix || '';
+  $('svcSub').textContent = SVC.server.phone
+    ? '当前号码 ' + SVC.server.phone + ' · ' + (SVC.updatedAt ? '更新于 ' + SVC.updatedAt : '当前为内置默认值')
+    : '尚未配置客服电话';
+  markSvcDirty();
+}
+function loadService(force) {
+  if (USE_MOCK) {
+    $('svcSub').textContent = '不可用';
+    $('svcState').textContent = '离线模式（file://）无法读写客服设置';
+    $('svcState').style.color = '#C77700';
+    $('svcPing').textContent = '';
+    return;
+  }
+  // 已有数据时不重绘，避免把用户尚未保存的输入冲掉（与「文案与图片」页一致）
+  if (SVC && !force) { if (!Object.keys(svcPending()).length) renderSvc(); return; }
+  $('svcSub').textContent = '加载中…';
+  $('svcState').textContent = '—';
+  $('svcState').style.color = '';
+  api('/api/site').then(d => {
+    const values = d.values || {};
+    const fields = {};
+    ((d.schema && d.schema.groups) || []).forEach(g => (g.fields || []).forEach(f => { fields[f.key] = f; }));
+    const pf = fields[SVC_PHONE_KEY] || {};
+    let re = SVC_PHONE_RE;
+    if (pf.pattern) { try { re = new RegExp(pf.pattern); } catch (e) { re = SVC_PHONE_RE; } }
+    if (Number.isInteger(pf.max) && pf.max > 0) MAX_PHONE = pf.max;
+    SVC = {
+      server: { phone: values[SVC_PHONE_KEY] || '', prefix: values[SVC_PREFIX_KEY] || '' },
+      defs: {
+        phone: pf.default || '400-000-0000',
+        prefix: (fields[SVC_PREFIX_KEY] && fields[SVC_PREFIX_KEY].default) || ''
+      },
+      re,
+      reErr: pf.patternError || '',
+      updatedAt: d.updatedAt || ''
+    };
+    $('svcPhone').setAttribute('maxlength', String(MAX_PHONE));
+    $('svcPing').textContent = '';
+    renderSvc();
+  }).catch(e => {
+    $('svcSub').textContent = '加载失败';
+    $('svcState').textContent = '✕ ' + e.message;
+    $('svcState').style.color = '#E5484D';
+  });
+}
+function saveService() {
+  if (USE_MOCK) { toast('离线模式不支持保存客服设置'); return; }
+  if (!SVC) { toast('配置尚未加载完成，请稍后重试'); return; }
+  const err = svcPhoneError($('svcPhone').value);
+  if (err) { toast(err); $('svcPhone').focus(); return; }
+  const values = svcPending();
+  const keys = Object.keys(values);
+  if (!keys.length) { toast('没有需要保存的修改'); return; }
+  const btn = $('btnSvcSave');
+  btn.disabled = true;
+  $('svcPing').textContent = '保存中…';
+  $('svcPing').style.color = '';
+  api('/api/site', { values }).then(d => {
+    const v = d.values || {};
+    SVC.server = { phone: v[SVC_PHONE_KEY] || '', prefix: v[SVC_PREFIX_KEY] || '' };
+    SVC.updatedAt = d.updatedAt || '';
+    renderSvc();
+    $('svcPing').textContent = '✓ 已生效';
+    $('svcPing').style.color = '';
+    toast('客服设置已保存，小程序端 5 分钟内生效');
+  }).catch(e => {
+    $('svcPing').textContent = '';
+    toast('保存失败：' + e.message);
+  }).then(() => { btn.disabled = false; });
+}
+function reloadService() {
+  if (!SVC) { loadService(true); return; }
+  if (!Object.keys(svcPending()).length) { loadService(true); toast('已重新加载服务端设置'); return; }
+  dialog('重新加载', '当前有未保存的修改，确定放弃并重新从服务端加载？').then(v => {
+    if (!v) return;
+    loadService(true);
+    toast('已重新加载服务端设置');
+  });
+}
+function resetService() {
+  if (USE_MOCK) { toast('离线模式不支持恢复默认号码'); return; }
+  if (!SVC) { toast('配置尚未加载完成，请稍后重试'); return; }
+  const phone = SVC.defs.phone || '400-000-0000', prefix = SVC.defs.prefix || '';
+  dialog('恢复默认号码', '将把客服电话恢复为内置默认值 ' + phone + '，并清空客服提示前缀。确定继续？').then(v => {
+    if (!v) return;
+    const values = {};
+    values[SVC_PHONE_KEY] = phone;
+    values[SVC_PREFIX_KEY] = prefix;
+    const btn = $('btnSvcReset');
+    btn.disabled = true;
+    api('/api/site', { values }).then(d => {
+      const val = d.values || {};
+      SVC.server = { phone: val[SVC_PHONE_KEY] || '', prefix: val[SVC_PREFIX_KEY] || '' };
+      SVC.updatedAt = d.updatedAt || '';
+      renderSvc();
+      $('svcPing').textContent = '✓ 已恢复默认';
+      toast('已恢复默认客服号码');
+    }).catch(e => toast('恢复失败：' + e.message)).then(() => { btn.disabled = false; });
+  });
+}
+
 /* ================= 初始化 ================= */
 function fillCatSelects() {
   const opts = '<option value="">全部分类</option>' + S.cats.map(c => '<option value="' + esc(c.key) + '">' + esc(c.name) + '</option>').join('');
@@ -1626,6 +1776,13 @@ function boot() {
   $('btnCopySave').onclick = saveCopy;
   $('btnCopyReload').onclick = reloadCopy;
   $('btnCopyReset').onclick = resetCopy;
+  $('btnSvcSave').onclick = saveService;
+  $('btnSvcReload').onclick = reloadService;
+  $('btnSvcReset').onclick = resetService;
+  ['svcPhone', 'svcPrefix'].forEach(id => {
+    $(id).addEventListener('input', markSvcDirty);
+    $(id).addEventListener('keydown', e => { if (e.key === 'Enter') saveService(); });
+  });
   $('gCheckAll').onclick = function () {
     document.querySelectorAll('#goodsBody input[type=checkbox]').forEach(cb => { cb.checked = this.checked; });
   };
@@ -1655,6 +1812,7 @@ window.Admin = {
   editCat, removeCat, toggleCat, newCat,
   setOrdTab, detailOrder, closeOrder, shipOrder, refundOrder, exportCsv, toastMsg: toast,
   loadCopy, saveCopy, resetCopy,
+  loadService, saveService, reloadService, resetService,
   logisticsOrder,
   rvFilter, rvReset, rvGo, toggleReview, removeReview,
   newCoupon, editCoupon, saveCoupon, closeCouponForm, toggleCoupon, removeCoupon, syncCouponType
