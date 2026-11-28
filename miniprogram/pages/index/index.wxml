@@ -27,6 +27,13 @@
     </view>
   </view>
 
+  <view class="load-fail" wx:if="{{failed}}">
+    <text class="em">📶</text>
+    <text class="tx">{{failText}}</text>
+    <view class="btn-retry" bindtap="retryLoad">重新加载</view>
+  </view>
+
+  <block wx:else>
   <view class="floor">
     <view class="ft">{{s.homeHotTitle}}</view>
     <view class="more" bindtap="goMore">{{s.homeMoreText}}</view>
@@ -54,6 +61,7 @@
   </view>
 
   <view class="foot">{{s.homeFooter}}</view>
+  </block>
 
   <privacy-popup show="{{showPrivacy}}" scene="浏览与下单"
                  bind:agree="onPrivacyAgree" bind:disagree="onPrivacyDisagree" />

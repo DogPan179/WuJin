@@ -27,12 +27,17 @@ const AFTER_SALE_STATE_TEXT = {
 
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
+// 单次请求的超时时间（毫秒）。没有它时，断网或弱网下 wx.request 可能长时间不回调，
+// 页面就永远停在 loading 或空白态，用户看不到任何错误提示。
+const REQUEST_TIMEOUT = 15000;
+
 function request(path, data, method, token) {
   return new Promise((resolve, reject) => {
     wx.request({
       url: config.apiBase + path,
       data: data || {},
       method: method || 'GET',
+      timeout: REQUEST_TIMEOUT,
       header: Object.assign({ 'content-type': 'application/json' }, token ? { Authorization: 'Bearer ' + token } : {}),
       success(res) {
         if (res.statusCode >= 200 && res.statusCode < 300 && res.data && res.data.ok !== false) {
@@ -43,9 +48,23 @@ function request(path, data, method, token) {
           reject(error);
         }
       },
-      fail(err) { reject(new Error(err.errMsg || '网络异常')); }
+      fail(err) {
+        // 传输层失败（断网、DNS 失败、超时、证书问题）：标记 network，便于页面区分「没网」和「服务端报错」
+        const error = new Error(networkErrorText(err));
+        error.network = true;
+        error.errMsg = (err && err.errMsg) || '';
+        reject(error);
+      }
     });
   });
+}
+
+// 把 wx.request 的 errMsg 翻译成用户能看懂的一句话
+function networkErrorText(err) {
+  const msg = (err && err.errMsg) || '';
+  if (/ERR_INTERNET_DISCONNECTED|ERR_NETWORK_CHANGED|ERR_NAME_NOT_RESOLVED|ERR_CONNECTION/i.test(msg)) return '网络未连接，请检查网络后重试';
+  if (/timeout/i.test(msg)) return '网络较慢，请求超时了，请重试';
+  return msg || '网络异常，请稍后重试';
 }
 
 let session = null;
@@ -91,6 +110,9 @@ function imageUrl(v) {
 }
 
 /* ---------- 商品与分类 ---------- */
+// 判断一个错误是不是「网络没通」而非业务失败，页面据此区分「重试」和「报错」
+function isNetworkError(err) { return !!(err && err.network); }
+
 function getCategories() {
   if (config.useMock) return Promise.resolve(mock.categories);
   return request('/api/categories');
@@ -600,5 +622,6 @@ module.exports = {
   getGoodsReviews, submitReview,
   listCoupons, claimCoupon, listMyCoupons,
   imageUrl, uploadImage, logout,
-  getProfile, saveProfile
+  getProfile, saveProfile,
+  isNetworkError, networkErrorText
 };

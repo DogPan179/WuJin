@@ -1,5 +1,11 @@
 <view class="page">
-  <view class="cat-body">
+  <view class="load-fail" wx:if="{{!cats.length && failed}}">
+    <text class="em">📶</text>
+    <text class="tx">{{failText}}</text>
+    <view class="btn-retry" bindtap="retryLoad">重新加载</view>
+  </view>
+
+  <view class="cat-body" wx:else>
     <scroll-view scroll-y class="left">
       <view class="li {{activeKey === item.key ? 'on' : ''}}" wx:for="{{cats}}" wx:key="id"
             data-key="{{item.key}}" bindtap="pickCat">{{item.name}}</view>
@@ -40,7 +46,12 @@
         </view>
       </view>
 
-      <view class="empty" wx:else>
+      <view class="load-fail" wx:elif="{{failed}}">
+        <text class="em">📶</text>
+        <text class="tx">{{failText}}</text>
+        <view class="btn-retry" bindtap="retryCat">重新加载</view>
+      </view>
+      <view class="empty" wx:elif="{{!loading}}">
         <text class="em">📦</text>
         <text class="tx">{{s.categoryEmptyText}}</text>
       </view>

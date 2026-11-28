@@ -10,15 +10,16 @@ function fmt(list) {
 }
 
 Page({
-  data: { kw: '', lastKw: '', results: [], hot: [], history: [], searched: false, countText: '', s: {} },
+  data: { kw: '', lastKw: '', results: [], hot: [], history: [], searched: false, countText: '', s: {}, failed: false, failText: '', searching: false },
 
   onLoad(opt) {
     this.applySite();
     site.load().then(() => this.applySite());
+    // 热搜只是辅助信息，加载失败时静默跳过，不影响搜索本身
     api.getGoods({}).then(list => {
       const hot = list.slice().sort((a, b) => b.sales - a.sales).slice(0, 5);
       this.setData({ hot });
-    });
+    }).catch(() => {});
     const history = wx.getStorageSync('searchHistory') || [];
     this.setData({ history });
     if (opt && opt.kw) this.doSearch(opt.kw);
@@ -46,14 +47,24 @@ Page({
     history.unshift(kw);
     history = history.slice(0, 8);
     wx.setStorageSync('searchHistory', history);
-    api.getGoods({ kw }).then(list => {
+    this.setData({ searching: true, failed: false, searched: true, lastKw: kw, history });
+    return api.getGoods({ kw }).then(list => {
       const results = fmt(list);
       this.setData({
-        results, searched: true, lastKw: kw, history,
+        results, searching: false,
         countText: site.get('search.countText').replace('{kw}', kw).replace('{n}', String(results.length))
+      });
+    }).catch(err => {
+      // 搜索失败时不要把「网络没通」显示成「没有找到相关商品」
+      this.setData({
+        searching: false, results: [], countText: '',
+        failed: true,
+        failText: api.isNetworkError(err) ? '网络未连接，请检查网络后重试' : ((err && err.message) || '搜索失败')
       });
     });
   },
+
+  retrySearch() { if (this.data.lastKw) this.doSearch(this.data.lastKw); },
 
   clearHistory() {
     wx.removeStorageSync('searchHistory');

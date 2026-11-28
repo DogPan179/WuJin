@@ -12,20 +12,34 @@ function fmt(list) {
 Page({
   data: {
     cats: [], activeKey: '', activeName: '', activeIcon: '', activeBg: '#FFF1E6',
-    goods: [], all: [], chips: ['全部'], activeChip: '全部', s: {}
+    goods: [], all: [], chips: ['全部'], activeChip: '全部', s: {},
+    loading: false, failed: false, failText: ''
   },
 
   onLoad() {
     this.applySite();
     site.load().then(() => this.applySite());
-    api.getCategories().then(cats => {
+    this.loadCats();
+  },
+
+  // 分类列表：断网或超时时整屏提示并可重试（原实现失败后页面全空，无任何反馈）
+  loadCats() {
+    this.setData({ failed: false });
+    return api.getCategories().then(cats => {
       this.setData({ cats });
       const goto = wx.getStorageSync('gotoCat');
       wx.removeStorageSync('gotoCat');
       const key = (goto && cats.some(c => c.key === goto)) ? goto : (cats[0] && cats[0].key);
-      if (key) this.loadCat(key);
+      if (key) return this.loadCat(key);
+    }).catch(err => {
+      this.setData({
+        failed: true,
+        failText: api.isNetworkError(err) ? '网络未连接，请检查网络后重试' : ((err && err.message) || '加载失败')
+      });
     });
   },
+
+  retryLoad() { this.loadCats(); },
 
   onShow() {
     const n = getApp().cartCount();
@@ -44,15 +58,25 @@ Page({
     const c = this.data.cats.find(x => x.key === key) || {};
     this.setData({
       activeKey: key, activeName: c.name || '', activeIcon: c.icon || '📦',
-      activeBg: c.bg || '#FFF1E6', activeChip: '全部', chips: ['全部']
+      activeBg: c.bg || '#FFF1E6', activeChip: '全部', chips: ['全部'],
+      goods: [], all: [], loading: true, failed: false
     });
-    api.getGoods({ cat: key }).then(list => {
+    return api.getGoods({ cat: key }).then(list => {
       const goods = fmt(list);
       const tags = [];
       goods.forEach(g => (g.tags || []).forEach(t => { if (tags.indexOf(t) < 0) tags.push(t); }));
-      this.setData({ all: goods, goods, chips: ['全部'].concat(tags) });
+      this.setData({ all: goods, goods, chips: ['全部'].concat(tags), loading: false });
+    }).catch(err => {
+      // 切换分类时保持左栏可点，右栏给出重试，而不是停在空白
+      this.setData({
+        loading: false,
+        failed: true,
+        failText: api.isNetworkError(err) ? '网络未连接，请检查网络后重试' : ((err && err.message) || '加载失败')
+      });
     });
   },
+
+  retryCat() { if (this.data.activeKey) this.loadCat(this.data.activeKey); },
 
   pickChip(e) {
     const t = e.currentTarget.dataset.t;

@@ -11,7 +11,12 @@
 
   <!-- 有结果 / 已搜索 -->
   <block wx:if="{{searched}}">
-    <view class="count">{{countText}}</view>
+    <view class="load-fail" wx:if="{{failed}}">
+      <text class="em">📶</text>
+      <text class="tx">{{failText}}</text>
+      <view class="btn-retry" bindtap="retrySearch">重新搜索</view>
+    </view>
+    <view class="count">{{failed ? '' : countText}}</view>
     <view class="res-row" wx:for="{{results}}" wx:key="id" data-id="{{item.id}}" bindtap="goGoods">
       <view class="thumb th" style="background:{{item.bg}}">
         <image wx:if="{{item.image}}" src="{{item.image}}" mode="aspectFill"></image>
@@ -30,7 +35,7 @@
         </view>
       </view>
     </view>
-    <view class="empty" wx:if="{{!results.length}}">
+    <view class="empty" wx:if="{{!results.length && !failed}}">
       <text class="em">🔍</text>
       <text class="tx">{{s.searchEmptyText}}</text>
     </view>

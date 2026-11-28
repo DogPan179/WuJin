@@ -32,6 +32,7 @@ Page({
     if (n > 0) wx.setTabBarBadge({ index: 2, text: String(n), fail: () => {} });
     else wx.removeTabBarBadge({ index: 2, fail: () => {} });
 
+    // 订单角标：失败时保留上一次的数字，网络抖动不该让角标突然清零
     api.getOrders().then(list => {
       const c = { pending: 0, paid: 0, shipped: 0, done: 0 };
       list.forEach(o => { if (c[o.status] !== undefined) c[o.status] += 1; });

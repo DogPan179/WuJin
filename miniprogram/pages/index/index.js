@@ -11,14 +11,32 @@ function fmt(list) {
 }
 
 Page({
-  data: { cats: [], hot: [], kw: '', showPrivacy: false, s: {} },
+  data: { cats: [], hot: [], kw: '', showPrivacy: false, s: {}, failed: false, failText: '' },
 
   onLoad() {
     this.applySite();
     site.load().then(() => this.applySite());
-    api.getCategories().then(cats => this.setData({ cats }));
-    api.getGoods({ hot: true }).then(list => this.setData({ hot: fmt(list) }));
+    this.loadHome();
   },
+
+  // 首屏数据：分类与热销商品。全部失败（例如断网）时给出重试入口，
+  // 否则页面只剩头部和空网格，用户看不出是没网还是真的没商品。
+  loadHome() {
+    this.setData({ failed: false });
+    return Promise.all([
+      api.getCategories().then(cats => this.setData({ cats })),
+      api.getGoods({ hot: true }).then(list => this.setData({ hot: fmt(list) }))
+    ]).catch(err => {
+      // 只在一件数据都没拿到时才整屏提示，部分成功仍照常展示
+      if (this.data.cats.length || this.data.hot.length) return;
+      this.setData({
+        failed: true,
+        failText: api.isNetworkError(err) ? '网络未连接，请检查网络后重试' : ((err && err.message) || '加载失败')
+      });
+    });
+  },
+
+  retryLoad() { this.loadHome(); },
 
   // 应用商家后台配置的文案与图片
   applySite() {
