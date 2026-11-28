@@ -20,7 +20,7 @@
 | 用户权利（查阅/更正/删除/撤回） | `pages/mine/mine.js` + `app.js#clearPersonalInfo` | 可删除单条地址；「个人信息管理 → 清除本机信息」删除全部收货地址并撤回授权 |
 | 官方隐私接口兜底 | `miniprogram/utils/privacy.js` | `wx.onNeedPrivacyAuthorization` 已注册：已同意直接放行，未同意时由页面弹窗询问后回传结果 |
 | 版本化同意 | `utils/privacy.js` | 授权记录绑定协议版本号（`2026-11-29`），协议更新后自动重新征求同意 |
-| 头像与昵称（用户主动填写） | `pages/mine/mine.wxml`+`mine.js`、`server/index.js` 的 `/api/my/profile` | 用 `open-type="chooseAvatar"` 选头像、弹窗输入昵称，保存到服务端 `customers` 集合；不调用 `wx.getUserProfile`、不读取微信头像昵称；`/api/upload` 对已登录用户开放且仍限 2MB 图片 |
+| 头像与昵称（用户主动填写） | `pages/mine/mine.wxml`+`mine.js`、`server/index.js` 的 `/api/my/profile` | 用 `open-type="chooseAvatar"` 选头像、弹窗输入昵称，保存到服务端 `customers` 集合；不调用 `wx.getUserProfile`、不读取微信头像昵称；`/api/upload` 对已登录用户开放且仍限 2MB 图片；`chooseAvatar` 需基础库 2.21.2+，低版本降级为默认头像图标 |
 
 未接入任何第三方广告、统计、社交分享 SDK；仅使用微信登录与微信支付官方能力。
 

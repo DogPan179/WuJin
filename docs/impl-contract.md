@@ -137,7 +137,7 @@ order.reviewed   // 布尔，派生：该订单已评价
 
 改造：
 
-- `pages/mine/mine`：头像用 `<button open-type="chooseAvatar">` 由用户选择后上传保存，昵称点击弹窗输入（≤20 字），都走 `/api/my/profile`；**不调用 `wx.getUserProfile`，不读取微信头像昵称**（该接口自 2022-10-25 起只返回灰头像与「微信用户」，已不可用）。优惠券入口显示真实可用张数；新增「我的收藏」「收货地址」「设置」入口；客服只保留「客服电话」一行（号码取后台「客服设置」页的 `shop.servicePhone`，也可在「文案与图片 → 客服」分组修改，未配置时点击提示），已移除微信客服会话与「商家入口」。
+- `pages/mine/mine`：头像用 `<button open-type="chooseAvatar">` 由用户选择后上传保存，昵称点击弹窗输入（≤20 字），都走 `/api/my/profile`；**不调用 `wx.getUserProfile`，不读取微信头像昵称**（该接口自 2022-10-25 起只返回灰头像与「微信用户」，已不可用）。`chooseAvatar` 需基础库 2.21.2+（项目未锁 `libVersion`，调试基础库实测 3.17.6）；头像图片加 `binderror` 兜底，加载失败回退默认图标。优惠券入口显示真实可用张数；新增「我的收藏」「收货地址」「设置」入口；客服只保留「客服电话」一行（号码取后台「客服设置」页的 `shop.servicePhone`，也可在「文案与图片 → 客服」分组修改，未配置时点击提示），已移除微信客服会话与「商家入口」。
 - `pages/orders/orders`：「查看物流」跳物流页；「评价」跳写评价页（已评价显示「已评价」）；「提醒发货」调用真实接口。
 - `pages/goods-detail/goods-detail`：收藏按钮真实切换；展示评分/评价数与评价列表；客服按钮真实。
 - `pages/checkout/checkout`：优惠券选择（底部弹层或 picker），展示优惠金额与应付。
