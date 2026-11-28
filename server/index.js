@@ -431,6 +431,17 @@ function imagePath(v) {
     return rasterFilename.test(name) ? '/uploads/' + encodeURIComponent(name) : '';
   } catch { return ''; }
 }
+// 头像允许传带域名的完整地址：小程序上传后拿到的是 apiBase + /uploads/xxx 的绝对地址，
+// 这里只取路径部分做校验并统一存成 /uploads/xxx，避免「必须是已上传的图片」误判。
+function avatarPath(v) {
+  if (typeof v !== 'string') return '';
+  const local = imagePath(v);
+  if (local) return local;
+  try {
+    const u = new URL(v);
+    return u.protocol === 'http:' || u.protocol === 'https:' ? imagePath(u.pathname) : '';
+  } catch { return ''; }
+}
 function canonicalImage(v) {
   const local = imagePath(v);
   if (local) return local;
@@ -459,7 +470,7 @@ function publicGoods(db) {
 function publicUpload(db, canonical) {
   if (publicGoods(db).some(g => [g.image, ...(Array.isArray(g.imageList) ? g.imageList : [])].some(i => imagePath(i) === canonical))) return true;
   // 用户自选头像：文件名是 18 字节随机 hex，不可枚举；后台可见、小程序端需要能直接加载
-  if ((Array.isArray(db.customers) ? db.customers : []).some(c => imagePath(c.avatar) === canonical)) return true;
+  if ((Array.isArray(db.customers) ? db.customers : []).some(c => avatarPath(c.avatar) === canonical)) return true;
   const values = siteCfg.siteValues(db);
   return siteCfg.SITE_IMAGE_KEYS.some(key => imagePath(values[key]) === canonical);
 }
@@ -602,7 +613,7 @@ function profileView(db, owner) {
   const c = customerRecord(db, owner);
   return {
     nickname: c && typeof c.nickname === 'string' ? c.nickname : '',
-    avatar: c && c.avatar ? imagePath(c.avatar) : '',
+    avatar: c && c.avatar ? avatarPath(c.avatar) : '',
     updatedAt: c && typeof c.updatedAt === 'string' ? c.updatedAt : ''
   };
 }
@@ -1431,7 +1442,7 @@ function createServer({ env = process.env, payment = wpay } = {}) {
           if (typeof b.avatar !== 'string') return bad(res, 400, '头像格式不正确');
           if (b.avatar === '') patch.avatar = '';
           else {
-            const avatar = imagePath(b.avatar);
+            const avatar = avatarPath(b.avatar);
             if (!avatar) return bad(res, 400, '头像必须是已上传的图片');
             patch.avatar = avatar;
           }
