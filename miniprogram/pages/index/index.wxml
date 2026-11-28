@@ -20,7 +20,7 @@
     <view class="cta">{{s.homeBannerCta}}</view>
   </view>
 
-  <view class="grid8">
+  <view class="grid8" wx:if="{{cats.length}}">
     <view class="g8" wx:for="{{cats}}" wx:key="id" data-key="{{item.key}}" bindtap="goCat">
       <view class="g8i" style="background:{{item.bg}}">{{item.icon}}</view>
       <text>{{item.name}}</text>
