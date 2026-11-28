@@ -1,7 +1,11 @@
 /* 我的 */
 .mine-head { background: linear-gradient(135deg, #FF9A3D 0%, #FF7A1A 55%, #E86A05 100%); padding: 52rpx 40rpx 92rpx; display: flex; align-items: center; gap: 28rpx; color: #fff; }
-.mine-head .av { width: 116rpx; height: 116rpx; border-radius: 50%; background: rgba(255,255,255,.25); display: flex; align-items: center; justify-content: center; font-size: 60rpx; border: 4rpx solid rgba(255,255,255,.6); }
-.mine-head .p1 { font-size: 36rpx; font-weight: 700; }
+.mine-head .av { width: 116rpx; height: 116rpx; border-radius: 50%; background: rgba(255,255,255,.25); display: flex; align-items: center; justify-content: center; font-size: 60rpx; border: 4rpx solid rgba(255,255,255,.6); padding: 0; margin: 0; line-height: 1; overflow: hidden; }
+.mine-head .av::after { border: none; }
+.mine-head .av-img { width: 100%; height: 100%; border-radius: 50%; display: block; }
+.mine-head .av-em { font-size: 60rpx; line-height: 1; }
+.mine-head .p1 { font-size: 36rpx; font-weight: 700; display: flex; align-items: center; gap: 10rpx; }
+.mine-head .pen { font-size: 24rpx; opacity: .7; font-weight: 400; }
 .mine-head .p2 { font-size: 24rpx; opacity: .85; margin-top: 8rpx; }
 .mine-head .gear { margin-left: auto; font-size: 40rpx; opacity: .9; }
 
@@ -20,4 +24,3 @@
 .menu-i .arr { margin-left: auto; color: #C4C9D1; font-size: 30rpx; }
 .menu-i .tagm { margin-left: auto; font-size: 22rpx; color: #E86A05; background: #FFF0E4; padding: 6rpx 16rpx; border-radius: 20rpx; }
 .ver { text-align: center; font-size: 22rpx; color: #C4C9D1; padding: 36rpx 0 60rpx; }
-

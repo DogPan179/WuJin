@@ -16,11 +16,15 @@ Page({
     afterSaleText: '',
     servicePhone: '',
     showPrivacy: false,
+    privacyScene: '收货地址管理',
+    pending: '',
+    profile: { nickname: '', avatar: '' },
     s: {}
   },
 
   onShow() {
     this.applySite();
+    this.loadProfile();
     site.load().then(() => this.applySite()).catch(() => {});
     this.refreshConsent();
     const n = getApp().cartCount();
@@ -53,6 +57,71 @@ Page({
       this.setData({ couponText: n > 0 ? (n > 99 ? '99+' : n) + ' 张可用' : site.get('mine.couponTip') });
     }).catch(() => {
       this.setData({ couponText: site.get('mine.couponTip') });
+    });
+  },
+
+  // 读取已保存的昵称与头像（用户主动填写，不读取微信头像昵称）
+  loadProfile() {
+    api.getProfile().then(p => {
+      const profile = {
+        nickname: (p && p.nickname) || '',
+        avatar: (p && api.imageUrl(p.avatar)) || ''
+      };
+      this.setData({ profile });
+    }).catch(() => {});
+  },
+
+  // 微信「头像昵称填写能力」：用户选中头像后上传，再保存到服务端
+  onChooseAvatar(e) {
+    const url = e && e.detail && e.detail.avatarUrl;
+    if (!url) return;
+    if (!privacy.agreed()) {
+      this.setData({ showPrivacy: true, privacyScene: '选择头像', pending: 'avatar' });
+      return;
+    }
+    wx.showLoading({ title: '保存头像…', mask: true });
+    api.uploadImage(url).then(remote => {
+      return api.saveProfile({ avatar: remote }).then(saved => {
+        this.setData({ profile: { nickname: this.data.profile.nickname, avatar: api.imageUrl(saved.avatar) } });
+        wx.hideLoading();
+        wx.showToast({ title: '头像已更新', icon: 'success' });
+      });
+    }).catch(err => {
+      wx.hideLoading();
+      wx.showToast({ title: (err && err.message) || '头像保存失败', icon: 'none' });
+    });
+  },
+
+  // 昵称：调用键盘输入（type=nickname 会带出微信昵称供用户确认/修改）
+  editNickname() {
+    if (!privacy.agreed()) {
+      this.setData({ showPrivacy: true, privacyScene: '修改昵称', pending: 'nickname' });
+      return;
+    }
+    const that = this;
+    wx.showModal({
+      title: '修改昵称',
+      editable: true,
+      placeholderText: '请输入昵称（最多 20 个字）',
+      content: this.data.profile.nickname || '',
+      success(res) {
+        if (!res.confirm) return;
+        const nickname = String(res.content || '').trim();
+        if (!nickname) {
+          wx.showToast({ title: '昵称不能为空', icon: 'none' });
+          return;
+        }
+        if (nickname.length > 20) {
+          wx.showToast({ title: '昵称最多 20 个字', icon: 'none' });
+          return;
+        }
+        api.saveProfile({ nickname }).then(saved => {
+          that.setData({ profile: { nickname: saved.nickname, avatar: that.data.profile.avatar } });
+          wx.showToast({ title: '昵称已更新', icon: 'success' });
+        }).catch(err => {
+          wx.showToast({ title: (err && err.message) || '昵称保存失败', icon: 'none' });
+        });
+      }
     });
   },
 
@@ -89,7 +158,7 @@ Page({
 
   addr() {
     if (!privacy.agreed()) {
-      this.setData({ showPrivacy: true });
+      this.setData({ showPrivacy: true, privacyScene: '收货地址管理', pending: 'address' });
       return;
     }
     wx.navigateTo({ url: '/pages/address-edit/address-edit?pick=1' });
@@ -118,13 +187,20 @@ Page({
 
   /* ---- 合规：协议与个人信息管理 ---- */
   onPrivacyAgree() {
-    this.setData({ showPrivacy: false });
+    const pending = this.data.pending;
+    this.setData({ showPrivacy: false, pending: '' });
     this.refreshConsent();
+    if (pending === 'nickname') { this.editNickname(); return; }
+    if (pending === 'avatar') {
+      // 选头像必须由用户点击按钮触发，同意后提示再点一次
+      wx.showToast({ title: '已同意，请再点一次头像选择图片', icon: 'none' });
+      return;
+    }
     wx.navigateTo({ url: '/pages/address-edit/address-edit?pick=1' });
   },
   onPrivacyDisagree() {
-    this.setData({ showPrivacy: false });
-    wx.showToast({ title: '未同意协议，暂不能添加收货地址', icon: 'none' });
+    this.setData({ showPrivacy: false, pending: '' });
+    wx.showToast({ title: '未同意协议，暂不能填写个人信息', icon: 'none' });
   },
 
   agreement() { wx.navigateTo({ url: '/pages/agreement/agreement' }); },

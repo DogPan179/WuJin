@@ -92,3 +92,18 @@ test('协议与隐私政策文本内容完整', () => {
   assert.match(text, /撤回同意/);
   assert.match(text, /保存期限|保存至/);
 });
+
+test('协议如实披露自填头像与昵称（不读取微信头像昵称）', () => {
+  const legal = require('../miniprogram/utils/legal');
+  const privacy = require('../miniprogram/utils/privacy');
+  const items = legal.PRIVACY_ITEMS.map(i => i.name).join('|');
+  assert.match(items, /昵称/, '隐私政策信息清单缺少昵称');
+  assert.match(items, /头像/, '隐私政策信息清单缺少头像');
+  const text = legal.PRIVACY_SECTIONS.flatMap(s => s.ps).join('');
+  assert.match(text, /主动填写资料/, '缺少自填头像昵称的收集说明');
+  assert.doesNotMatch(text, /不获取你的微信昵称、头像/, '旧表述与当前实现不符');
+  const agreement = legal.AGREEMENT_SECTIONS.flatMap(s => s.ps).join('');
+  assert.doesNotMatch(agreement, /我们不会读取你的微信昵称、头像、手机号等资料，除非你主动填写。/, '旧表述已更新');
+  assert.match(agreement, /主动选择头像/, '服务协议未说明头像由用户主动选择');
+  assert.equal(privacy.VERSION, '2026-11-29', '协议改动后必须升版以重新征求同意');
+});

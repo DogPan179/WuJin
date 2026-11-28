@@ -570,6 +570,20 @@ function uploadImage(filePath, size) {
   });
 }
 
+/* ---------- 我的资料（昵称 / 头像：用户主动填写，不读取微信授权信息） ---------- */
+function getProfile() {
+  return customerRequest('/api/my/profile', null, 'GET');
+}
+
+// 只传要改的字段：{ nickname } 或 { avatar }（avatar 传空串表示恢复默认）
+function saveProfile(patch) {
+  const body = {};
+  if (patch && typeof patch.nickname === 'string') body.nickname = patch.nickname;
+  if (patch && typeof patch.avatar === 'string') body.avatar = patch.avatar;
+  if (!Object.keys(body).length) return getProfile(); // 没有要改的字段：直接回读，避免空提交 400
+  return customerRequest('/api/my/profile', body, 'POST');
+}
+
 /* 退出登录：丢弃本地会话，下次请求重新用 wx.login 换取 token */
 function logout() {
   session = null;
@@ -585,6 +599,6 @@ module.exports = {
   listFavorites, addFavorite, removeFavorite,
   getGoodsReviews, submitReview,
   listCoupons, claimCoupon, listMyCoupons,
-  imageUrl, uploadImage, logout
+  imageUrl, uploadImage, logout,
+  getProfile, saveProfile
 };
-

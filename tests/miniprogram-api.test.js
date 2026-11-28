@@ -62,4 +62,11 @@ test('mini program API works offline and against the authenticated mock-payment 
   assert.equal(logins, 2);
   const pending = await api.createOrder(payload);
   assert.equal((await api.cancelOrder(pending.id)).status, 'closed');
+
+  // 个人资料：小程序侧封装读写昵称（头像走 uploadImage，需要文件系统，这里只测昵称）
+  assert.equal((await api.getProfile()).nickname, '');
+  const profile = await api.saveProfile({ nickname: ' 测试昵称 ' });
+  assert.equal(profile.nickname, '测试昵称');
+  assert.equal((await api.getProfile()).nickname, '测试昵称');
+  assert.equal((await api.saveProfile({})).nickname, '测试昵称', '空 patch 不应清空资料');
 });

@@ -28,6 +28,7 @@ db.reviews    = [{ id, goodsId, orderId, owner, nick, rating, content, images: [
 db.coupons    = [{ id, title, type: 'amount'|'percent', threshold, amount, percent, total, claimed,
                    startAt, endAt, on, description }]
 db.userCoupons= [{ id, couponId, owner, status: 'unused'|'used'|'expired', gotAt, usedAt, orderId }]
+db.customers  = [{ owner, nickname, avatar, createdAt, updatedAt }]   // 昵称 / 头像（用户主动填写）
 ```
 
 订单对象追加（都可缺省）：
@@ -84,6 +85,18 @@ order.reviewed   // 布尔，派生：该订单已评价
   订单 `total = subtotal + fee - discount`（不低于 0.01 元）；成功后把 userCoupon 置 `used` 并写 `orderId`。
   订单 `closed`（取消）时把券恢复为 `unused`、清空 `usedAt`/`orderId`。
 
+### 个人资料（昵称 / 头像）
+- `GET /api/my/profile` → `{ nickname, avatar, updatedAt }`（未保存过则都是空串）
+- `POST /api/my/profile` body `{ nickname?, avatar? }` → 同上（返回更新后的资料）
+  - 只处理 body 里出现的字段；两个都没有 400「没有需要更新的资料」
+  - `nickname`：去控制字符/零宽字符、合并空白、去首尾空格后按**字符**截断到 20
+  - `avatar`：必须是本站 `/uploads/` 下的图片（先调 `POST /api/upload` 上传，见下），空串表示清除；外链一律 400
+  - 保存后该图片对匿名访客可读（文件名是 18 字节随机 hex，不可枚举），便于小程序 `<image>` 直接加载
+- `POST /api/auth/login` 返回体追加 `profile`（结构同 `GET /api/my/profile`），小程序登录后无需再请求一次
+- `POST /api/upload` body `{ name?, data: 'data:image/(png|jpeg|gif|webp);base64,...' }` → `{ url: '/uploads/xxxx.png' }`
+  - 已登录小程序用户与商家后台都可调用（原来只给后台）；仍是 ≤2 MB 图片且校验文件头与扩展名一致
+  - 小程序端封装：`api.uploadImage(filePath)`（自动压缩、按文件头判类型）、`api.getProfile()`、`api.saveProfile({ nickname | avatar })`
+
 ### 优惠券
 - `GET /api/coupons` → `{ list: [{ id, title, description, type, threshold, amount, percent,
    total, claimed, remain, startAt, endAt, claimedByMe }] }`（只返回 `on === true` 且未过期的券）
@@ -124,7 +137,7 @@ order.reviewed   // 布尔，派生：该订单已评价
 
 改造：
 
-- `pages/mine/mine`：优惠券入口显示真实可用张数；新增「我的收藏」「收货地址」「设置」入口；客服只保留「客服电话」一行（号码取后台「客服设置」页的 `shop.servicePhone`，也可在「文案与图片 → 客服」分组修改，未配置时点击提示），已移除微信客服会话与「商家入口」。
+- `pages/mine/mine`：头像用 `<button open-type="chooseAvatar">` 由用户选择后上传保存，昵称点击弹窗输入（≤20 字），都走 `/api/my/profile`；**不调用 `wx.getUserProfile`，不读取微信头像昵称**（该接口自 2022-10-25 起只返回灰头像与「微信用户」，已不可用）。优惠券入口显示真实可用张数；新增「我的收藏」「收货地址」「设置」入口；客服只保留「客服电话」一行（号码取后台「客服设置」页的 `shop.servicePhone`，也可在「文案与图片 → 客服」分组修改，未配置时点击提示），已移除微信客服会话与「商家入口」。
 - `pages/orders/orders`：「查看物流」跳物流页；「评价」跳写评价页（已评价显示「已评价」）；「提醒发货」调用真实接口。
 - `pages/goods-detail/goods-detail`：收藏按钮真实切换；展示评分/评价数与评价列表；客服按钮真实。
 - `pages/checkout/checkout`：优惠券选择（底部弹层或 picker），展示优惠金额与应付。

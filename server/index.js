@@ -56,7 +56,7 @@ function store(dir) {
   if (typeof db.siteUpdatedAt !== 'string') db.siteUpdatedAt = '';
   // 地址簿 / 收藏 / 评价 / 优惠券 / 用户资料：老库缺字段时自动补齐，不阻断启动
   let migrated = false;
-  for (const key of ['addresses', 'favorites', 'reviews', 'coupons', 'userCoupons', 'refundFlows']) {
+  for (const key of ['addresses', 'favorites', 'reviews', 'coupons', 'userCoupons', 'refundFlows', 'customers']) {
     if (db[key] === undefined) { db[key] = []; migrated = true; }
     else if (!Array.isArray(db[key])) throw new Error('Invalid database; restore it from backup');
   }
@@ -458,6 +458,8 @@ function publicGoods(db) {
 // 未登录也能取到的上传图片：被上架商品或站点图片配置引用
 function publicUpload(db, canonical) {
   if (publicGoods(db).some(g => [g.image, ...(Array.isArray(g.imageList) ? g.imageList : [])].some(i => imagePath(i) === canonical))) return true;
+  // 用户自选头像：文件名是 18 字节随机 hex，不可枚举；后台可见、小程序端需要能直接加载
+  if ((Array.isArray(db.customers) ? db.customers : []).some(c => imagePath(c.avatar) === canonical)) return true;
   const values = siteCfg.siteValues(db);
   return siteCfg.SITE_IMAGE_KEYS.some(key => imagePath(values[key]) === canonical);
 }
@@ -579,6 +581,32 @@ function releaseCoupon(db, order) {
   return false;
 }
 
+/* ---------- 用户资料（昵称 / 头像：仅由用户在小程序内主动填写，不做微信授权读取） ---------- */
+const NICKNAME_MAX = 20;
+// 昵称清洗：去掉控制字符与零宽字符，合并空白，按字符（而非字节）截断
+function cleanNickname(value) {
+  if (typeof value !== 'string') return '';
+  return value
+    .replace(/[\u0000-\u001f\u007f]/g, '')
+    .replace(/[\u200b-\u200f\u2028\u2029\ufeff]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, NICKNAME_MAX);
+}
+function customerRecord(db, owner) {
+  if (!Array.isArray(db.customers)) db.customers = [];
+  return db.customers.find(c => c && c.owner === owner) || null;
+}
+// 对外资料视图：只给昵称、头像与更新时间；不含 openid、owner 等身份字段
+function profileView(db, owner) {
+  const c = customerRecord(db, owner);
+  return {
+    nickname: c && typeof c.nickname === 'string' ? c.nickname : '',
+    avatar: c && c.avatar ? imagePath(c.avatar) : '',
+    updatedAt: c && typeof c.updatedAt === 'string' ? c.updatedAt : ''
+  };
+}
+
 function createServer({ env = process.env, payment = wpay } = {}) {
   const storage = store(env.DATA_DIR || path.join(ROOT, 'data'));
   const auth = createAuth(env);
@@ -664,7 +692,8 @@ function createServer({ env = process.env, payment = wpay } = {}) {
       loginCalls.push(now);
       try {
         const openid = await payment.code2session(b.code, auth.appid, auth.appSecret);
-        return ok(res, auth.issue(openid));
+        // 登录时一并下发已保存的昵称 / 头像，避免小程序多打一次接口
+        return ok(res, Object.assign({}, auth.issue(openid), { profile: profileView(storage.db, ownerFor(auth.appid, openid)) }));
       } catch (e) {
         return bad(res, e.code === 'WX_LOGIN_REJECTED' ? 401 : 502, e.code === 'WX_LOGIN_REJECTED' ? '小程序登录凭证无效' : '小程序登录暂不可用');
       }
@@ -1378,6 +1407,49 @@ function createServer({ env = process.env, payment = wpay } = {}) {
       return ok(res, status ? rows.filter(r => r.status === status) : rows);
     }
 
+    /* ---------------- 我的资料（昵称 / 头像） ---------------- */
+    // 只接受用户自己主动填写的昵称与自选头像，不读取微信头像昵称
+    if (p === '/api/my/profile' && !adminApi) {
+      const me = auth.customer(req);
+      if (!me) return bad(res, 401, '需要小程序登录');
+      const current = storage.db;
+      if (method === 'GET') return ok(res, profileView(current, me.owner));
+      if (method === 'POST') {
+        const b = await readBody(req);
+        const hasNickname = Object.prototype.hasOwnProperty.call(b, 'nickname');
+        const hasAvatar = Object.prototype.hasOwnProperty.call(b, 'avatar');
+        if (!hasNickname && !hasAvatar) return bad(res, 400, '没有需要更新的资料');
+        const patch = {};
+        if (hasNickname) {
+          if (typeof b.nickname !== 'string') return bad(res, 400, '昵称格式不正确');
+          const nickname = cleanNickname(b.nickname);
+          if (b.nickname.trim() && !nickname) return bad(res, 400, '昵称不能只包含特殊字符');
+          if (nickname.length < 1 && b.nickname.trim()) return bad(res, 400, '昵称不能只包含特殊字符');
+          patch.nickname = nickname;
+        }
+        if (hasAvatar) {
+          if (typeof b.avatar !== 'string') return bad(res, 400, '头像格式不正确');
+          if (b.avatar === '') patch.avatar = '';
+          else {
+            const avatar = imagePath(b.avatar);
+            if (!avatar) return bad(res, 400, '头像必须是已上传的图片');
+            patch.avatar = avatar;
+          }
+        }
+        let c = customerRecord(current, me.owner);
+        if (!c) {
+          c = { owner: me.owner, nickname: '', avatar: '', createdAt: fmtNow(), updatedAt: '' };
+          current.customers.push(c);
+        }
+        if (patch.nickname !== undefined) c.nickname = patch.nickname;
+        if (patch.avatar !== undefined) c.avatar = patch.avatar;
+        c.updatedAt = fmtNow();
+        storage.save();
+        return ok(res, profileView(current, me.owner));
+      }
+      return bad(res, 404, '接口不存在');
+    }
+
     /* ---------------- 后台：资金对账（退款流水） ---------------- */
     if (p === '/api/refund-flows' && method === 'GET') {
       const current = storage.db;
@@ -1466,7 +1538,9 @@ function createServer({ env = process.env, payment = wpay } = {}) {
     }
 
     if (goods || categories || p === '/api/upload') {
-      if (!adminApi && !guardAdmin(req, res)) return;
+      // 上传：商家后台上传商品/站点图片；小程序登录用户可上传自己的头像（同一接口，同样限 2MB 图片）
+      const uploadByCustomer = p === '/api/upload' && !adminApi && method === 'POST' && !!auth.customer(req);
+      if (!adminApi && !uploadByCustomer && !guardAdmin(req, res)) return;
       if (categories && !categories[1] && method === 'POST') {
         const b = await readBody(req);
         const current = storage.db;
