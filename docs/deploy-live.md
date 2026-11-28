@@ -1,4 +1,4 @@
-# 线上部署记录（2026-11-27 更新）
+# 线上部署记录（2026-11-29 更新）
 
 ## 目标环境
 
@@ -26,6 +26,25 @@
    只替换应用文件，**不动** `/etc/wujin/wujin.env` 与 `/var/lib/wujin`。
 4. `sudo systemctl restart wujin.service`，随后验证 `NRestarts=0`、`journalctl` 无异常。
 5. 冒烟：`/api/ping` 必须仍是 `{"mode":"real","mock":false}`；`/admin/` 未认证 401、认证后 200。
+
+## 2026-11-29 发布（头像保存修复）
+
+发布包时间戳 `20261129-053300`，来源 = 本地 `main` 的 `HEAD`（git blob，**非**工作区文件），对应提交 `c033c3c`（`fix(profile): 头像接受上传返回的完整地址`）。
+
+| 项 | 内容 |
+| --- | --- |
+| 唯一变化文件 | `server/index.js`（92725 B，sha256 `658f0ff85c7380680fb4c99c028abd1c0e699a316aed47eae8eafaff8c142b1d`） |
+| 其余覆盖文件 | `server/{auth.js,seed.js,site.js,wechatpay.js}`、`admin/{index.html,assets/admin.js,assets/admin.css}`（内容与上一版一致，随包整体覆盖） |
+| 备份 | `/var/backups/wujin/state-20261129-053300.tar.gz`、`app-20261129-053300.tar.gz`、`wujin.env-20261129-053300` |
+| 重启 | `systemctl restart wujin` → `active`，`NRestarts=0`，`ActiveEnterTimestamp=Sun 2026-11-29 05:33:04 CST`，日志仅 `[WuJin Mall] Listening on 127.0.0.1:3000` |
+
+冒烟结果：`/api/ping` → `{"ok":true,"data":{"mode":"real","mock":false}}`；`/api/site` 200；`/admin/` 401；`/api/my/profile` 401；`/api/my/after-sales` 401；匿名 `POST /api/upload` 401。数据计数：分类 8、商品 10、订单 61、地址 1、收藏 10、优惠券 0、退款流程 0、会员 0。
+
+端到端演练（用 `/var/lib/wujin/db.json` 副本在临时目录起 `MOCK_PAY` 桩，未触碰生产数据）：上传 → 200 `/uploads/d5f80f85….png`；用**完整地址**保存头像 → 200 且返回值统一为 `/uploads/…` 相对路径；回读一致；匿名取图 200 `image/png`；外链 `https://evil.example.test/a.png` → 400「头像必须是已上传的图片」；`/uploads/../db.json` → 400；`ftp://` → 400。
+
+发布后核对：`/var/lib/wujin/db.json` mtime 仍为 `2026-11-29 04:15:48`、52779 B，未被动过；`/etc/wujin/wujin.env` 未改动（783 B）；公网 `/api/ping` 为 `real`、`/api/goods` 200、`/admin/` 401。`/tmp/wujin-release-*` 已清理。
+
+回滚：`tar -xzf /var/backups/wujin/app-20261129-053300.tar.gz -C /opt/wujin/app && systemctl restart wujin`。
 
 ## 2026-11-29 发布（退款资金链路修复 + 个人中心头像昵称）
 
