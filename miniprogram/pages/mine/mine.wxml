@@ -1,7 +1,7 @@
 <view class="page">
   <view class="mine-head">
     <button class="av" open-type="chooseAvatar" bind:chooseavatar="onChooseAvatar">
-      <image class="av-img" wx:if="{{profile.avatar}}" src="{{profile.avatar}}" mode="aspectFill" />
+      <image class="av-img" wx:if="{{profile.avatar && !avatarBroken}}" src="{{profile.avatar}}" mode="aspectFill" binderror="onAvatarError" />
       <text wx:else class="av-em">👤</text>
     </button>
     <view class="bd">

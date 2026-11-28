@@ -19,6 +19,7 @@ Page({
     privacyScene: '收货地址管理',
     pending: '',
     profile: { nickname: '', avatar: '' },
+    avatarBroken: false,
     s: {}
   },
 
@@ -67,8 +68,13 @@ Page({
         nickname: (p && p.nickname) || '',
         avatar: (p && api.imageUrl(p.avatar)) || ''
       };
-      this.setData({ profile });
+      this.setData({ profile, avatarBroken: false });
     }).catch(() => {});
+  },
+
+  // 头像加载失败（图片被删/网络异常）时回退到默认图标，避免只显示空白圆环
+  onAvatarError() {
+    this.setData({ avatarBroken: true });
   },
 
   // 微信「头像昵称填写能力」：用户选中头像后上传，再保存到服务端
@@ -82,7 +88,7 @@ Page({
     wx.showLoading({ title: '保存头像…', mask: true });
     api.uploadImage(url).then(remote => {
       return api.saveProfile({ avatar: remote }).then(saved => {
-        this.setData({ profile: { nickname: this.data.profile.nickname, avatar: api.imageUrl(saved.avatar) } });
+        this.setData({ profile: { nickname: this.data.profile.nickname, avatar: api.imageUrl(saved.avatar) }, avatarBroken: false });
         wx.hideLoading();
         wx.showToast({ title: '头像已更新', icon: 'success' });
       });
