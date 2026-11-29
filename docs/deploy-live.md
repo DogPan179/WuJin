@@ -27,6 +27,57 @@
 4. `sudo systemctl restart wujin.service`，随后验证 `NRestarts=0`、`journalctl` 无异常。
 5. 冒烟：`/api/ping` 必须仍是 `{"mode":"real","mock":false}`；`/admin/` 未认证 401、认证后 200。
 
+## 2026-11-30 发布（商品实物图 + 按公里计费上线）
+
+发布包时间戳 `20261130-060617`，来源 = 本地 `main` 的 `HEAD`（`1a12595`，git blob），覆盖 8 个文件（`server/{index.js,auth.js,seed.js,site.js,wechatpay.js}`、`admin/{index.html,assets/admin.js,assets/admin.css}`）。
+
+发布前线上是 `d3bc977` 的版本（2026-11-29 20:21 发布），本次一并带上 `17a19c2`（按公里计费）与 `1a12595`（商品实物图）。
+
+| 项 | 内容 |
+| --- | --- |
+| 安装后 sha256 | `server/index.js` = `2053caa0ec55ac4a6221e87e689da69810c0017d8d9770b492506287e24a3140`（97590 B） |
+| | `server/site.js` = `e07b5cfc3c86412f2f6f52cc73a1e871bae020964085c341eb26f2140eae02cf`（21677 B） |
+| | `admin/index.html` = `be623fa6f6fe3aed9b1bcbce1c3fea7936ae11022e255531012a9d20ac0d9353`（24704 B） |
+| | `admin/assets/admin.js` = `d4bbe2bb114f9640d4e8fe86f5fd462c8aedb38176691d5baacd3a589dceb356`（111470 B） |
+| | `admin/assets/admin.css` = `56a42ca1569885cc1e96650c8974a4b75fad2abe35b175194ce57f7bfd7be712`（18095 B） |
+| | `server/auth.js`/`seed.js`/`wechatpay.js` 与上一版一致（`a991fa34…`、`79272105…`、`00b51e49…`） |
+| 备份 | `/var/backups/wujin/state-20261130-060617.tar.gz`（11600B）、`app-20261130-060617.tar.gz`（80442B）、`wujin.env-20261130-060617` |
+| 重启 | `systemctl restart wujin` → `active/running`，`NRestarts=0`，`ActiveEnterTimestamp=Mon 2026-11-30 06:07:00 CST`，日志仅 `[WuJin Mall] Listening on 127.0.0.1:3000` |
+
+冒烟结果：内网与公网 `/api/ping` 均 `{"ok":true,"data":{"mode":"real","mock":false}}`；`/api/site`、`/api/goods` 200；`/admin/` 401；`/api/my/profile` 401。数据计数：分类 8、商品 10、订单 61、地址 1、收藏 10、优惠券 0、退款流程 0、会员 1。
+
+功能核对：
+
+- 公开 `/api/goods` 9 条商品全部带 `imageList` 字段（当前均为空数组，线上商品尚未上传实物图）。
+- 线上 `/admin/assets/admin.js` 111470 B，含 `moveImg` 4 处、`MAX_IMAGES` 4 处、`previewImg` 3 处；`/admin/index.html` 含「第 1 张为主图」图集说明。
+- `/api/site` 的 `values` 含 9 个 `shipping.*` 键：`chargeMode`、`defaultFee`、`distanceFactor`、`extraPerKm`、`freeThreshold`、`maxFee`、`originLat`、`originLng`、`tiers`（按公里计费已上线）。
+
+端到端演练（用 `/var/lib/wujin/db.json` 副本在 `/tmp/gallerycheck` 起 `MOCK_PAY` 桩，端口 3987，**未触碰生产数据**）：
+
+| 步骤 | 结果 |
+| --- | --- |
+| `POST /admin/api/upload` ×3 | 返回 `/uploads/<32位hex>.png` |
+| 新建商品带 3 张 `imageList` | 200，`imageList` 3 张，`image` = 首张 |
+| `GET /api/goods/<id>`（匿名） | `image` 为首张、`imageList` 3 张 |
+| 匿名 `GET /uploads/<name>` ×3 | 全部 200 `image/png`（被商品引用的白名单生效） |
+| 调换顺序后保存 | `imageList` 顺序按提交变化，`image` 跟随新首张 |
+| 提交 14 项（含重复） | 去重并截断为 3 张（仅 3 个不同文件） |
+| `DELETE /admin/api/goods/<id>` | 200，公开列表回到 9 条、无残留 `imageList` |
+
+发布后核对：`/var/lib/wujin/db.json` 仍为 53034 B、mtime `2026-11-29 05:45:56`、属主 `wujin:wujin`，61 条订单未被改动；`/etc/wujin/wujin.env` 未改；演练目录 `/tmp/gallerycheck` 与 `/tmp/wujin-release-20261130-060617` 均已清理。
+
+回滚：`tar -xzf /var/backups/wujin/app-20261130-060617.tar.gz -C /opt/wujin/app && systemctl restart wujin`。
+
+### 小程序 1.0.2（本次已编译并上传为开发版）
+
+`cli.bat preview` 与 `cli.bat upload` 均编译成功，包体 TOTAL 226.3 KB（231712 B），说明 wxml/wxss/js 无语法问题；商品详情多图轮播代码已在包内。上传命令（已执行，版本 1.0.2）：
+
+```powershell
+& "D:\Software\IDE\微信web开发者工具\cli.bat" upload --project "D:\Project\WuJin" --version 1.0.2 `
+  --desc "商品实物图：详情页顶部多图轮播与预览（后台可调序、设主图）"
+```
+
+上传结果为**开发版**，需在微信公众平台「版本管理」提交审核 → 发布才对用户生效；`miniprogram/utils/legal.js` 的 `META.operator`/`contactEmail` 仍是占位符，提审前必须替换。
 ## 2026-11-29 发布（商品级运费上线）
 
 发布包时间戳 `20261129-202134`，来源 = 本地 `main` 的 `HEAD`（`d3bc977`，git blob，**非**工作区文件），覆盖 8 个文件（`server/{index.js,auth.js,seed.js,site.js,wechatpay.js}`、`admin/{index.html,assets/admin.js,assets/admin.css}`）。
