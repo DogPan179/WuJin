@@ -185,3 +185,16 @@ python .tmp\deploy.py recon counts backup upload install restart verify smoke
 
 后端已更新，但**小程序代码需要在微信开发者工具里重新上传体验版/正式版**才会生效：
 `miniprogram/utils/config.js` 的 `apiBase` 保持 `https://zxwjddgj.work`，请求合法域名已配置。
+
+### 2026-11-29 21:00 上传（版本 1.0.1）
+
+用开发者工具 CLI 上传，IDE 已登录、无需 Key：
+
+```powershell
+& "D:\Software\IDE\微信web开发者工具\cli.bat" upload --project "D:\Project\WuJin" --version 1.0.1 `
+  --desc "商品级运费：后台可设置每件商品运费与包邮门槛，结算按商品累计运费"
+```
+
+包体 217.0 KB（222168 B）。上传成功后为**开发版**，需在微信公众平台「版本管理」里提交审核 → 审核通过后「发布」才会对用户生效；体验版需手动设为体验版。
+
+注意：`miniprogram/utils/legal.js` 的 `META.operator`/`contactEmail` 仍是 `【提审前填写…】` 占位符，提审前必须替换为与公众平台登记主体一致的真实信息，否则会被判信息不完整。
