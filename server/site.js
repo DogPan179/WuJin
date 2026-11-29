@@ -79,6 +79,17 @@ const SITE_GROUPS = [
     ]
   },
   {
+    key: 'shipping', label: '运费设置',
+    fields: [
+      { key: 'shipping.defaultFee', label: '默认运费（元/件商品）', max: 8, default: '8',
+        pattern: '^\\d{1,5}(?:\\.\\d{1,2})?$', patternError: '默认运费需为 0–99999 之间的数字，最多两位小数',
+        hint: '商品未单独设置运费时使用；单个商品只收一次，多件不加倍' },
+      { key: 'shipping.freeThreshold', label: '满额包邮（元）', max: 8, default: '99',
+        pattern: '^\\d{1,5}(?:\\.\\d{1,2})?$', patternError: '包邮门槛需为 0–99999 之间的数字，最多两位小数',
+        hint: '商品合计达到该金额整单免运费；填 0 表示永远不免运费' }
+    ]
+  },
+  {
     key: 'orders', label: '订单列表',
     fields: [
       { key: 'orders.store', label: '店铺名称', max: 24, default: '五金优选自营店' },

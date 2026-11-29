@@ -146,6 +146,18 @@ const nonnegativeInt = value => {
   const n = Number(value);
   return Number.isSafeInteger(n) && n >= 0 ? Math.min(n, 100000000) : 0;
 };
+// 运费配置：后台「运费设置」可改；缺省或非法时回落到 8 元默认运费、99 元包邮
+function shippingCfg(db) {
+  const values = siteCfg.siteValues(db);
+  const fee = cents(values['shipping.defaultFee']);
+  const freeLine = cents(values['shipping.freeThreshold']);
+  return { fee: fee === null ? 800 : fee, freeLine: freeLine === null ? 9900 : freeLine };
+}
+// 单个商品的运费（分）：商品自定义 ship 优先，未设置（空串）时用站点默认运费
+const goodsShip = (db, g) => {
+  const own = g && g.ship !== '' && g.ship != null ? cents(g.ship) : null;
+  return own === null ? shippingCfg(db).fee : own;
+};
 /* 微信支付下单的「商品描述 + 单品明细」：公众平台要求 description 必须是能真实代表商品的描述
    （不能是「五金商城·订单+订单号」这类模糊文案），并建议用 detail.goods_detail 传单品信息，
    供微信订单中心/用户账单展示。金额一律用「分」，订单有优惠时 unit_price 传优惠后单价。 */
@@ -458,8 +470,10 @@ function rasterType(buf) {
   return '';
 }
 function projectGoods(g) {
-  const { id, name, cat, price, old, stock, sales, tags, desc, image, imageList, on, hot, em, bg } = g;
-  return { id, name, cat, price, old, stock, sales, tags, desc, image: canonicalImage(image), imageList: (Array.isArray(imageList) ? imageList : []).map(canonicalImage).filter(Boolean), on, hot, em, bg };
+  const { id, name, cat, price, old, stock, sales, tags, desc, image, imageList, on, hot, em, bg, ship } = g;
+  // ship 为空串表示「未单独设置，跟随站点默认运费」；数字表示该商品每件单独收费
+  const shipOut = ship === '' || ship == null ? '' : (cents(ship) === null ? '' : Number(ship));
+  return { id, name, cat, price, old, stock, sales, tags, desc, image: canonicalImage(image), imageList: (Array.isArray(imageList) ? imageList : []).map(canonicalImage).filter(Boolean), on, hot, em, bg, ship: shipOut };
 }
 const publicCategories = db => db.cats.filter(c => c.on === true);
 function publicGoods(db) {
@@ -818,6 +832,7 @@ function createServer({ env = process.env, payment = wpay } = {}) {
         }
         const items = [];
         let subtotal = 0;
+        let shipFee = 0; // 运费按「商品种类」累加：同一商品买多件只收一次该商品的运费
         for (const [id, count] of totals) {
           const g = active.find(x => x.id === id);
           if (!g) return bad(res, 400, '商品不存在或已下架');
@@ -826,8 +841,11 @@ function createServer({ env = process.env, payment = wpay } = {}) {
           if (price === null) return bad(res, 409, '商品价格配置无效');
           items.push({ id, name: g.name, price: price / 100, count, em: g.em, bg: g.bg, image: canonicalImage(g.image) });
           subtotal += price * count;
+          shipFee += goodsShip(current, g);
         }
-        const fee = subtotal >= 9900 ? 0 : 800;
+        // 商品合计达到包邮门槛整单免运费；门槛为 0 表示不设包邮
+        const { freeLine } = shippingCfg(current);
+        const fee = freeLine > 0 && subtotal >= freeLine ? 0 : shipFee;
         if (subtotal + fee > 100000000) return bad(res, 400, '订单金额超限');
         const address = { name: text(b.address?.name, 80), phone: text(b.address?.phone, 11), text: text(b.address?.text, 300) };
         if (!address.name || !address.text) return bad(res, 400, '收货地址不完整');
@@ -1574,11 +1592,14 @@ function createServer({ env = process.env, payment = wpay } = {}) {
         const name = text(b.name, 200);
         const price = cents(b.price);
         const old = b.old === '' || b.old == null ? '' : cents(b.old);
-        if (!name || !current.cats.some(c => c.key === b.cat) || price === null || old === null || (b.id && !safeKey(b.id))) return bad(res, 400, '商品字段无效');
+        // 运费留空 = 跟随站点默认运费；填写时按元校验，最多两位小数
+        const shipIn = b.ship === '' || b.ship == null ? '' : cents(b.ship);
+        if (!name || !current.cats.some(c => c.key === b.cat) || price === null || old === null || shipIn === null || (b.id && !safeKey(b.id))) return bad(res, 400, '商品字段无效');
         const imageList = (Array.isArray(b.imageList) ? b.imageList.slice(0, 12) : [b.image]).map(canonicalImage).filter(Boolean);
         const norm = { name, cat: b.cat, price: price / 100, old: old === '' ? '' : old / 100, stock: nonnegativeInt(b.stock), sales: nonnegativeInt(b.sales),
           tags: Array.isArray(b.tags) ? b.tags.slice(0, 20).map(t => text(t, 32)).filter(Boolean) : [], desc: text(b.desc, 8000),
-          image: canonicalImage(b.image) || imageList[0] || '', imageList, on: b.on !== false, hot: b.hot === true, em: text(b.em, 12) || '📦', bg: color(b.bg, '#F2F4F7') };
+          image: canonicalImage(b.image) || imageList[0] || '', imageList, on: b.on !== false, hot: b.hot === true, em: text(b.em, 12) || '📦', bg: color(b.bg, '#F2F4F7'),
+          ship: shipIn === '' ? '' : shipIn / 100 };
         let g = current.goods.find(x => x.id === b.id);
         if (!g) {
           let id = b.id;

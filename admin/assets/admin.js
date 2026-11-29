@@ -90,6 +90,7 @@ function seedOrders() {
         items.push({ id: g.id, name: g.name, price: g.price, count: q, em: g.em, bg: g.bg, image: g.image || '' });
         sub += g.price * q;
       }
+      // 演示订单固定按「满 99 包邮，否则 8 元」生成，与后台可改的运费设置无关
       const fee = sub >= 99 ? 0 : 8;
       const b = BUYERS[Math.floor(rnd() * BUYERS.length)];
       let status;
@@ -485,6 +486,7 @@ function renderGoods() {
     '<td><div class="gcell"><span class="th">' + thumbHtml(g) + '</span><div><div class="nm">' + esc(g.name) + '</div><div class="id">' + esc(g.id) + '</div></div></div></td>' +
     '<td>' + esc(catName(g.cat)) + '</td>' +
     '<td><b>¥' + money(g.price) + '</b></td>' +
+    '<td>' + (g.ship === '' || g.ship == null ? '<span class="id">默认</span>' : '¥' + money(g.ship)) + '</td>' +
     '<td' + (g.stock < 10 ? ' style="color:#E5484D;font-weight:700"' : '') + '>' + g.stock + '</td>' +
     '<td>' + (g.sales || 0) + '</td>' +
     '<td><span class="sw' + (g.on !== false ? ' on' : '') + '" data-id="' + esc(g.id) + '" onclick="Admin.toggleGoods(this)"></span></td>' +
@@ -492,7 +494,7 @@ function renderGoods() {
     '<button class="lnk" onclick="Admin.detailGoods(\'' + esc(g.id) + '\')">详情</button>' +
     '<button class="lnk r" onclick="Admin.removeGoods(\'' + esc(g.id) + '\')">删除</button></td>' +
     '</tr>').join('')
-    : '<tr><td colspan="8" class="empty-row">没有匹配的商品</td></tr>';
+    : '<tr><td colspan="9" class="empty-row">没有匹配的商品</td></tr>';
 
   $('goodsPager').textContent = '共 ' + total + ' 条 · 第 ' + S.gPage + '/' + pages + ' 页';
 }
@@ -502,7 +504,7 @@ function resetForm() {
   S.images = [];
   $('formTitle').textContent = '基本信息';
   $('newMenuText').textContent = '新建商品';
-  ['fName', 'fSku', 'fPrice', 'fOld', 'fTags', 'fDesc'].forEach(id => $(id).value = '');
+  ['fName', 'fSku', 'fPrice', 'fOld', 'fShip', 'fTags', 'fDesc'].forEach(id => $(id).value = '');
   $('fStock').value = ''; $('fSales').value = '0';
   $('fSwOn').classList.add('on'); $('fOnText').textContent = '已开启';
   $('fSwRec').classList.add('on'); $('fRecText').textContent = '已开启';
@@ -522,6 +524,7 @@ function editGoods(id) {
   $('fOld').value = g.old || '';
   $('fStock').value = g.stock;
   $('fSales').value = g.sales || 0;
+  $('fShip').value = g.ship === '' || g.ship == null ? '' : g.ship;
   $('fTags').value = (g.tags || []).join(',');
   $('fDesc').value = g.desc || '';
   $('fSwOn').classList.toggle('on', g.on !== false);
@@ -536,6 +539,7 @@ function detailGoods(id) {
   if (!g) return;
   dialog('商品详情 · ' + g.id,
     g.name + '\n分类：' + catName(g.cat) + '　售价：¥' + money(g.price) +
+    '\n运费：' + (g.ship === '' || g.ship == null ? '默认（跟随站点设置）' : '¥' + money(g.ship) + ' / 件商品') +
     '\n库存：' + g.stock + '　销量：' + (g.sales || 0) + '　状态：' + (g.on !== false ? '在售' : '已下架') +
     '\n标签：' + (g.tags || []).join('、') + '　描述：' + (g.desc || '（无）'));
 }
@@ -562,9 +566,13 @@ function saveGoods(forceOn) {
 
   const on = forceOn ? true : $('fSwOn').classList.contains('on');
   const hot = $('fSwRec').classList.contains('on');
+  const shipRaw = $('fShip').value.trim();
+  const ship = shipRaw === '' ? '' : parseFloat(shipRaw);
+  if (ship !== '' && !(ship >= 0)) { toast('请填写正确的运费'); $('fShip').focus(); return; }
   const payload = {
     name, cat, price,
     old: $('fOld').value ? parseFloat($('fOld').value) : '',
+    ship,
     stock, sales: parseInt($('fSales').value, 10) || 0,
     tags: $('fTags').value.split(/[,，]/).map(s => s.trim()).filter(Boolean),
     desc: $('fDesc').value.trim(),

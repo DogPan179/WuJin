@@ -128,7 +128,7 @@ Page({
     if (it) it.count += 1;
     else app.globalData.cart.push({
       id: g.id, name: g.name, price: g.price, count: 1, checked: true,
-      em: g.em, bg: g.bg, image: g.image || '', stock: g.stock
+      em: g.em, bg: g.bg, image: g.image || '', stock: g.stock, ship: g.ship === '' || g.ship == null ? '' : Number(g.ship)
     });
     app.saveCart();
     wx.showToast({ title: '已加入购物车', icon: 'success' });
@@ -139,7 +139,7 @@ Page({
     if (!g || g.stock <= 0) return;
     wx.setStorageSync('settle', {
       type: 'buyNow',
-      items: [{ id: g.id, name: g.name, price: g.price, count: 1, em: g.em, bg: g.bg, image: g.image || '', stock: g.stock }]
+      items: [{ id: g.id, name: g.name, price: g.price, count: 1, em: g.em, bg: g.bg, image: g.image || '', stock: g.stock, ship: g.ship === '' || g.ship == null ? '' : Number(g.ship) }]
     });
     wx.navigateTo({ url: '/pages/checkout/checkout' });
   },

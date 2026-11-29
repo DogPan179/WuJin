@@ -63,6 +63,7 @@ order.reviewed   // 布尔，派生：该订单已评价
 - `DELETE /api/favorites/:goodsId` → `{ favorited: false }`
 
 ### 商品与评价
+- 商品投影（`GET /api/goods`、`GET /api/goods/:id`、收藏/评价里的 `goods`）含 `ship`：元/件商品的运费，`''` 表示跟随站点默认运费
 - `GET /api/goods/:id` 追加字段：`rating`（平均分，1 位小数，无评价为 0）、`reviewCount`、`favorited`（带 token 时）
 - `GET /api/goods/:id/reviews?page=1&size=10` →
   `{ list: [{ id, nick, rating, content, images, createdAt }], total, page, size, avgRating }`
@@ -83,6 +84,9 @@ order.reviewed   // 布尔，派生：该订单已评价
 - `POST /api/orders` body 追加可选 `couponId`：服务端校验券归属/未使用/未过期/满足门槛，
   计算 `discount`（`amount` 型直接减，`percent` 型按 `subtotal * percent / 100` 向下取两位小数；折扣不超过商品小计），
   订单 `total = subtotal + fee - discount`（不低于 0.01 元）；成功后把 userCoupon 置 `used` 并写 `orderId`。
+- **运费（fee）**：`fee = Σ(每种商品的运费)`，商品合计 `subtotal ≥ shipping.freeThreshold` 时整单免运费（门槛 0 = 不设包邮）。
+  商品运费取 `goods.ship`（元，后台「商品 → 运费（元/件商品）」可设，`0` = 该商品免运费，空串 = 跟随站点默认运费 `shipping.defaultFee`）；
+  同一商品买多件只收一次该商品运费。两个站点值都在后台「文案与图片 → 运费」里维护，需为合法元金额（最多两位小数）。
   订单 `closed`（取消）时把券恢复为 `unused`、清空 `usedAt`/`orderId`。
 
 ### 个人资料（昵称 / 头像）

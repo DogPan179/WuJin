@@ -50,6 +50,8 @@ const DEFAULTS = {
   'checkout.payNote': '微信支付 · 支持零钱与银行卡',
   'checkout.privacyLead': '提交订单前请阅读并同意',
   'checkout.privacyTail': '。我们将仅为订单履约与快递配送使用收货人姓名、手机号与收货地址，不会用于营销或提供给无关第三方。',
+  'shipping.defaultFee': '8',
+  'shipping.freeThreshold': '99',
   'orders.store': '五金优选自营店',
   'orders.tabAll': '全部',
   'orders.emptyText': '暂无{tab}订单',

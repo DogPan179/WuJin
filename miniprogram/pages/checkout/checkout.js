@@ -3,12 +3,20 @@ const privacy = require('../../utils/privacy');
 const site = require('../../utils/site');
 const money = n => Number(n || 0).toFixed(2);
 
-const FEE = 8, FREE_LINE = 99;
+// 运费以服务端为准：这里按「站点默认运费 / 商品自定义运费 + 包邮门槛」预估，下单后立即用服务端返回的金额覆盖
+const shipCents = n => {
+  const v = Math.round(Number(n) * 100);
+  return Number.isFinite(v) && v >= 0 ? Math.min(v, 1000000) : 0;
+};
+const siteCents = (key, fallback) => {
+  const raw = site.get(key);
+  return /^\d+(?:\.\d{1,2})?$/.test(String(raw)) ? shipCents(raw) : fallback;
+};
 
 Page({
   data: {
     addr: null, items: [], count: 0,
-    subText: '0.00', fee: 0, feeText: '0.00',
+    subText: '0.00', fee: 0, feeText: '0.00', freeShip: false,
     discount: 0, discountText: '0.00', total: '0.00',
     coupon: null, couponId: '', couponText: '', coupons: [], showCoupon: false,
     feeLabel: '', feeFreeLabel: '',
@@ -42,7 +50,10 @@ Page({
 
   feeLabels(feeText) {
     const note = site.get('checkout.freeShippingNote');
-    return { feeLabel: '¥' + feeText + '（' + note + '）', feeFreeLabel: '¥0.00（' + note + '）' };
+    const line = siteCents('shipping.freeThreshold', 9900);
+    // 包邮门槛为 0 表示不设包邮，此时不展示「满 x 包邮」
+    const tip = line > 0 ? ('满 ' + money(line / 100) + ' 包邮') : '按件计费';
+    return { feeLabel: '¥' + feeText + '（' + tip + '）', feeFreeLabel: '¥0.00（' + note + '）' };
   },
 
   // 订单地址：优先本次选择，其次默认地址；未同意隐私政策时不读取地址簿
@@ -66,14 +77,23 @@ Page({
     } else {
       items = getApp().globalData.cart.filter(i => i.checked).map(i => Object.assign({}, i));
     }
-    items = items.map(i => Object.assign({}, i, { priceText: money(i.price) }));
+    const defFee = siteCents('shipping.defaultFee', 800);
+    items = items.map(i => {
+      // 商品自定义运费优先，留空跟随默认运费；同一商品多件只收一次
+      const own = i.ship === '' || i.ship == null ? defFee : shipCents(i.ship);
+      return Object.assign({}, i, { priceText: money(i.price), shipCents: own, shipText: money(own / 100) });
+    });
     const sub = items.reduce((s, i) => s + i.price * i.count, 0);
-    const fee = items.length === 0 ? 0 : (sub >= FREE_LINE ? 0 : FEE);
+    const shipTotal = items.reduce((s, i) => s + i.shipCents, 0);
+    const freeLine = siteCents('shipping.freeThreshold', 9900);
+    const subCents = Math.round(sub * 100);
+    const fee = items.length === 0 ? 0 : (freeLine > 0 && subCents >= freeLine ? 0 : shipTotal) / 100;
     this._sub = Math.round(sub * 100) / 100;
     const patch = Object.assign({
       items,
       count: items.reduce((s, i) => s + i.count, 0),
       subText: money(sub),
+      freeShip: items.length > 0 && shipTotal > 0 && fee === 0,
       fee, feeText: money(fee)
     }, this.feeLabels(money(fee)));
     this.setData(patch);

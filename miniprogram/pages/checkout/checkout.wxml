@@ -24,7 +24,7 @@
       </view>
       <view class="bd">
         <view class="nm">{{item.name}}</view>
-        <view class="sp">编号 {{item.id}}</view>
+        <view class="sp">编号 {{item.id}}<text wx:if="{{!freeShip && item.shipCents > 0}}"> · 运费 ¥{{item.shipText}}</text></view>
       </view>
       <view class="pr">¥{{item.priceText}}<text class="q">×{{item.count}}</text></view>
     </view>

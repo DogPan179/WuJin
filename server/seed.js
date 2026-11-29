@@ -65,6 +65,7 @@ function seedOrders() {
         items.push({ id: g.id, name: g.name, price: g.price, count: q, em: g.em, bg: g.bg, image: g.image || '' });
         sub += g.price * q;
       }
+      // 历史演示订单沿用「满 99 元包邮，否则 8 元」的旧运费口径，与新商品运费互不影响
       const fee = sub >= 99 ? 0 : 8;
       const b = BUYERS[Math.floor(rnd() * BUYERS.length)];
       let status;
