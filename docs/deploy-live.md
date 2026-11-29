@@ -27,6 +27,34 @@
 4. `sudo systemctl restart wujin.service`，随后验证 `NRestarts=0`、`journalctl` 无异常。
 5. 冒烟：`/api/ping` 必须仍是 `{"mode":"real","mock":false}`；`/admin/` 未认证 401、认证后 200。
 
+## 2026-11-29 发布（商品级运费上线）
+
+发布包时间戳 `20261129-202134`，来源 = 本地 `main` 的 `HEAD`（`d3bc977`，git blob，**非**工作区文件），覆盖 8 个文件（`server/{index.js,auth.js,seed.js,site.js,wechatpay.js}`、`admin/{index.html,assets/admin.js,assets/admin.css}`）。
+
+发布前线上是 `c033c3c`（2026-11-29 05:33 的版本），本次一并带上 `d3bc977`（商品级运费）。`c2ec79c`/`9842250`/`cc64bc0` 是文档与小程序改动，不在发布清单内（小程序需在微信开发者工具另行上传体验版/正式版）。
+
+| 项 | 内容 |
+| --- | --- |
+| 安装后 sha256 | `server/index.js` = `59e6d6548092ebd5e2ed31cb9a172ebf97407dd79e1828bfb5cfa035749b01b2`（94184 B） |
+| | `server/seed.js` = `792721058db0ddcdcaae5949d041c5dbbd56a8c70890a2845e82fa843260fee5`（7148 B） |
+| | `server/site.js` = `9376f50f727b84433ec3401248407a3ad92be88c327144dd71c4ce3e34a16d2f`（14635 B） |
+| | `admin/index.html` = `ecc5d264b0c2d3ca0c67b4fd3cc153db11aef5de742b512b5226d27fa5b36fea`（24579 B） |
+| | `admin/assets/admin.js` = `e845b714fb4333e8e22a7e32876d62322510f1b0926581c6ffb32cb65d2af5d7`（108508 B） |
+| | `server/auth.js`/`server/wechatpay.js`/`admin/assets/admin.css` 与上一版一致（`a991fa34…`、`00b51e49…`、`ab599c29…`） |
+| 备份 | `/var/backups/wujin/state-20261129-202134.tar.gz`（11600B）、`app-20261129-202134.tar.gz`（79110B）、`wujin.env-20261129-202134` |
+| 重启 | `systemctl restart wujin` → `active`，`NRestarts=0`，`ActiveEnterTimestamp=Sun 2026-11-29 20:21:39 CST`，日志仅 `[WuJin Mall] Listening on 127.0.0.1:3000` |
+
+冒烟结果：内网与公网 `/api/ping` 均 `{"ok":true,"data":{"mode":"real","mock":false}}`；`/api/site` 200；`/admin/` 401（未认证）；`/api/my/profile`、`/api/my/after-sales`、匿名 `POST /api/upload` 均 401。数据计数：分类 8、商品 10、订单 61、地址 1、收藏 10、优惠券 0、退款流程 0、会员 1（`db.json` 未被本次发布改动）。
+
+运费功能上线核对：
+
+- 公开 `/api/goods` 9 条商品**全部带 `ship` 字段**（当前均为 `""`，表示跟随站点默认运费）。
+- 后台 `/admin/api/goods`（BASIC 认证）10 条商品同样全部带 `ship`。
+- `/api/site` 的 `values` 已含 `shipping.defaultFee:"8"` 与 `shipping.freeThreshold:"99"`。
+- 安装文件含运费代码：`/opt/wujin/app/server/index.js` 第 835/844/848 行的 `shipFee`/`goodsShip`/`freeLine` 计算；`/opt/wujin/app/admin/index.html` 含 `fShip` 输入框（2 处）与「运费」文案（8 处）；`/opt/wujin/app/admin/assets/admin.js` 含 58 处 `ship`、4 处「运费」。
+
+回滚：`tar -xzf /var/backups/wujin/app-20261129-202134.tar.gz -C /opt/wujin/app && systemctl restart wujin`。`/tmp/wujin-release-20261129-202134` 安装后已清理。
+
 ## 2026-11-29 发布（头像保存修复）
 
 发布包时间戳 `20261129-053300`，来源 = 本地 `main` 的 `HEAD`（git blob，**非**工作区文件），对应提交 `c033c3c`（`fix(profile): 头像接受上传返回的完整地址`）。
