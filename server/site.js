@@ -81,12 +81,34 @@ const SITE_GROUPS = [
   {
     key: 'shipping', label: '运费设置',
     fields: [
+      { key: 'shipping.chargeMode', label: '计费方式', type: 'select', max: 8, default: 'goods',
+        options: [{ value: 'goods', label: '按件计费（商品运费）' }, { value: 'distance', label: '按公里计费（同城配送）' }],
+        hint: '按件：沿用每件商品的运费；按公里：按收货点与发货地的距离阶梯收费' },
+      { key: 'shipping.originLng', label: '发货地经度', max: 12, default: '', optional: true,
+        pattern: '^-?\\d{1,3}(?:\\.\\d{1,6})?$', patternError: '经度需为 -180 到 180 之间的数字',
+        hint: '按公里计费时用于计算距离；点右侧「📍 当前位置」可自动填写' },
+      { key: 'shipping.originLat', label: '发货地纬度', max: 12, default: '', optional: true,
+        pattern: '^-?\\d{1,2}(?:\\.\\d{1,6})?$', patternError: '纬度需为 -90 到 90 之间的数字',
+        hint: '与发货地经度成对填写，填 0 或留空表示未设置' },
+      { key: 'shipping.tiers', label: '公里阶梯', type: 'textarea', max: 300, default: '', optional: true,
+        pattern: '^$|^\\s*\\d{1,3}(?:\\.\\d)?\\s*[=:：,，]\\s*\\d{1,6}(?:\\.\\d{1,2})?\\s*(?:\\r?\\n\\s*\\d{1,3}(?:\\.\\d)?\\s*[=:：,，]\\s*\\d{1,6}(?:\\.\\d{1,2})?\\s*)*$',
+        patternError: '每行格式为「公里数=运费」，如 3=8；公里数最多 1 位小数，运费最多 2 位小数',
+        hint: '每行一条，按公里数从小到大，如 3=8 / 5=12 / 10=20，表示不超过该公里数时收该运费' },
+      { key: 'shipping.extraPerKm', label: '超出最远档每公里加价（元）', max: 8, default: '0',
+        pattern: '^\\d{1,5}(?:\\.\\d{1,2})?$', patternError: '加价需为 0–99999 之间的数字，最多两位小数',
+        hint: '超出阶梯表最后一档后，每多 1 公里加收；填 0 表示超出后不再加价' },
+      { key: 'shipping.maxFee', label: '运费封顶（元）', max: 8, default: '0',
+        pattern: '^\\d{1,5}(?:\\.\\d{1,2})?$', patternError: '封顶金额需为 0–99999 之间的数字，最多两位小数',
+        hint: '按公里计费的最高运费；填 0 表示不封顶' },
+      { key: 'shipping.distanceFactor', label: '里程系数', max: 6, default: '1.2',
+        pattern: '^[1-9](?:\\.\\d{1,2})?$', patternError: '里程系数需为 1–9.99 之间的数字，最多两位小数',
+        hint: '直线距离 × 系数 = 计费里程，用于补偿绕行，常用 1.2–1.5' },
       { key: 'shipping.defaultFee', label: '默认运费（元/件商品）', max: 8, default: '8',
         pattern: '^\\d{1,5}(?:\\.\\d{1,2})?$', patternError: '默认运费需为 0–99999 之间的数字，最多两位小数',
-        hint: '商品未单独设置运费时使用；单个商品只收一次，多件不加倍' },
+        hint: '按件计费时，商品未单独设置运费使用；单个商品只收一次，多件不加倍' },
       { key: 'shipping.freeThreshold', label: '满额包邮（元）', max: 8, default: '99',
         pattern: '^\\d{1,5}(?:\\.\\d{1,2})?$', patternError: '包邮门槛需为 0–99999 之间的数字，最多两位小数',
-        hint: '商品合计达到该金额整单免运费；填 0 表示永远不免运费' }
+        hint: '商品合计达到该金额整单免运费（两种计费方式都生效）；填 0 表示永远不免运费' }
     ]
   },
   {
@@ -175,6 +197,81 @@ SITE_FIELDS.forEach(field => { SITE_DEFAULTS[field.key] = field.default; });
 
 const SITE_IMAGE_KEYS = SITE_FIELDS.filter(field => field.type === 'image').map(field => field.key);
 
+const TIER_RE = /^(\d{1,3})(?:\.(\d))?\s*[=:：,，]\s*(\d{1,6}(?:\.\d{1,2})?)$/;
+
+// 按书写顺序解析阶梯行；无法识别的行以 null 占位，交给 tiersProblem 报错
+function tierLines(raw) {
+  return String(raw == null ? '' : raw).replace(/\r\n?/g, '\n').split('\n')
+    .map(line => line.trim()).filter(Boolean)
+    .map(line => {
+      const m = line.match(TIER_RE);
+      if (!m) return null;
+      const km = Number(m[1] + (m[2] ? '.' + m[2] : ''));
+      const fee = Math.round(Number(m[3]) * 100);
+      if (!(km > 0) || !Number.isSafeInteger(fee) || fee < 0 || fee > 100000000) return null;
+      return { km, fee };
+    });
+}
+
+// 公里阶梯：「3=8」每行一条，按公里数升序返回；无法识别的行忽略
+function parseTiers(raw) {
+  return tierLines(raw).filter(Boolean).sort((a, b) => a.km - b.km);
+}
+
+// 阶梯表是否合法：非空时必须每行都能解析，且公里数严格递增、运费不递减（后台保存时用它拦住写错的表）
+function tiersProblem(raw) {
+  const src = String(raw == null ? '' : raw).trim();
+  if (!src) return '';
+  const rows = tierLines(src);
+  if (!rows.length || rows.some(row => !row)) return '公里阶梯格式不对，每行应为「公里数=运费」，如 3=8（公里数最多 1 位小数，运费最多 2 位小数）';
+  if (!/^[\d.\s=:：,，]*$/.test(src)) return '公里阶梯里有无法识别的字符，格式应为「公里数=运费」，如 3=8';
+  for (let i = 1; i < rows.length; i += 1) {
+    if (rows[i].km <= rows[i - 1].km) return '公里阶梯的公里数要从小到大且不重复';
+    if (rows[i].fee < rows[i - 1].fee) return '公里阶梯的运费不能比上一档更便宜';
+  }
+  return '';
+}
+
+const HF_RE = 6371; // 地球平均半径（公里）
+const toRad = d => d * Math.PI / 180;
+// 两点间大圆距离（公里）
+function haversineKm(lat1, lng1, lat2, lng2) {
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return 2 * HF_RE * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+// 计费里程 = 直线距离 × 里程系数（默认 1.2，补偿实际绕行），保留两位小数
+function billableKm(rawKm, values) {
+  const direct = Number(rawKm);
+  if (!Number.isFinite(direct) || direct < 0) return 0;
+  const factor = Number((values || {})['shipping.distanceFactor']);
+  const ratio = Number.isFinite(factor) && factor > 0 ? factor : 1.2;
+  return Math.round(Math.min(direct, 100000) * ratio * 100) / 100;
+}
+// 按公里阶梯求运费（分）；超出最后一档按 extraPerKm 累加，maxFee 为封顶
+function distanceFee(rawKm, values) {
+  const v = values || {};
+  const tiers = parseTiers(v['shipping.tiers']);
+  const fee = Number(v['shipping.defaultFee']);
+  const fallback = Number.isFinite(fee) && fee >= 0 ? Math.round(fee * 100) : 800;
+  const km = Number(rawKm);
+  if (!tiers.length) return fallback;
+  if (!Number.isFinite(km) || km < 0) return fallback;
+  const hit = tiers.find(t => km <= t.km + 1e-9);
+  let cents;
+  if (hit) cents = hit.fee;
+  else {
+    const last = tiers[tiers.length - 1];
+    const extra = Number(v['shipping.extraPerKm']);
+    const perKm = Number.isFinite(extra) && extra > 0 ? Math.round(extra * 100) : 0;
+    cents = last.fee + Math.ceil(km - last.km - 1e-9) * perKm;
+  }
+  const cap = Number(v['shipping.maxFee']);
+  if (Number.isFinite(cap) && cap > 0) cents = Math.min(cents, Math.round(cap * 100));
+  return Math.max(0, Math.min(cents, 100000000));
+}
+
 // 'brand.name' → 'brandName'，小程序端 setData 用的键名
 const camel = key => key.split('.').map((part, i) => i ? part[0].toUpperCase() + part.slice(1) : part).join('');
 
@@ -208,13 +305,18 @@ function siteSchema() {
         max: field.max,
         default: field.default,
         pattern: field.pattern || '',
-        patternError: field.patternError || ''
+        patternError: field.patternError || '',
+        optional: !!field.optional,
+        options: Array.isArray(field.options) ? field.options.map(o => ({ value: o.value, label: o.label })) : []
       }))
     }))
   };
 }
 
 const CONTROL_CHARS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
+
+// 坐标字段的取值范围（正则只能限位数，超出半球的数值要再算一次）
+const GEO_RANGE = { 'shipping.originLng': [-180, 180], 'shipping.originLat': [-90, 90] };
 
 // 只接受 schema 内字段；返回 { values } 或 { error }
 function validateSiteValues(body, canonicalImage) {
@@ -236,6 +338,11 @@ function validateSiteValues(body, canonicalImage) {
       continue;
     }
     const value = raw.replace(/\r\n?/g, '\n').trim();
+    if (field.type === 'select' && value) {
+      if (!(field.options || []).some(o => o.value === value)) return { error: field.label + ' 选项无效' };
+      values[key] = value;
+      continue;
+    }
     if (!value) {
       if (field.optional) { values[key] = ''; continue; }
       return { error: field.label + ' 不能留空' };
@@ -243,6 +350,15 @@ function validateSiteValues(body, canonicalImage) {
     if (value.length > field.max) return { error: field.label + ' 最多 ' + field.max + ' 个字符' };
     if (CONTROL_CHARS.test(value)) return { error: field.label + ' 含有不可用字符' };
     if (field.re && !field.re.test(value)) return { error: field.patternError || field.label + ' 格式不正确' };
+    const range = GEO_RANGE[field.key];
+    if (range) {
+      const num = Number(value);
+      if (!Number.isFinite(num) || num < range[0] || num > range[1]) return { error: field.patternError || field.label + ' 超出范围' };
+    }
+    if (field.key === 'shipping.tiers') {
+      const why = tiersProblem(value);
+      if (why) return { error: why };
+    }
     values[key] = value;
   }
   return { values };
@@ -250,5 +366,6 @@ function validateSiteValues(body, canonicalImage) {
 
 module.exports = {
   SITE_GROUPS, SITE_FIELDS, SITE_DEFAULTS, SITE_IMAGE_KEYS, SITE_MAP,
-  camel, siteValues, sitePayload, siteSchema, validateSiteValues
+  camel, siteValues, sitePayload, siteSchema, validateSiteValues,
+  parseTiers, tiersProblem, haversineKm, billableKm, distanceFee
 };

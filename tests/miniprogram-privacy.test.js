@@ -105,5 +105,5 @@ test('协议如实披露自填头像与昵称（不读取微信头像昵称）',
   const agreement = legal.AGREEMENT_SECTIONS.flatMap(s => s.ps).join('');
   assert.doesNotMatch(agreement, /我们不会读取你的微信昵称、头像、手机号等资料，除非你主动填写。/, '旧表述已更新');
   assert.match(agreement, /主动选择头像/, '服务协议未说明头像由用户主动选择');
-  assert.equal(privacy.VERSION, '2026-11-29', '协议改动后必须升版以重新征求同意');
+  assert.equal(privacy.VERSION, '2026-11-30', '协议改动后必须升版以重新征求同意');
 });

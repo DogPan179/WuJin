@@ -56,6 +56,13 @@
         </view>
       </view>
       <view class="f-row">
+        <text class="k">收货位置</text>
+        <view class="loc" bindtap="pickLocation">
+          <text class="loc-t">{{form.lat ? ('已标点 ' + locText) : '地图选点（用于计算运费）'}}</text>
+          <text class="loc-a">{{form.lat ? '重选' : '去选点'}} ›</text>
+        </view>
+      </view>
+      <view class="f-row">
         <text class="k">设为默认</text>
         <view class="sw {{form.def ? 'on' : ''}}" bindtap="toggleDef"><i></i></view>
       </view>

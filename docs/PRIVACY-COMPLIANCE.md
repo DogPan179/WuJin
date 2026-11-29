@@ -19,7 +19,8 @@
 | 协议入口常驻 | `pages/mine/mine.wxml` | 「我的」中新增《用户服务协议》《隐私政策》《个人信息管理》三个入口 |
 | 用户权利（查阅/更正/删除/撤回） | `pages/mine/mine.js` + `app.js#clearPersonalInfo` | 可删除单条地址；「个人信息管理 → 清除本机信息」删除全部收货地址并撤回授权 |
 | 官方隐私接口兜底 | `miniprogram/utils/privacy.js` | `wx.onNeedPrivacyAuthorization` 已注册：已同意直接放行，未同意时由页面弹窗询问后回传结果 |
-| 版本化同意 | `utils/privacy.js` | 授权记录绑定协议版本号（`2026-11-29`），协议更新后自动重新征求同意 |
+| 版本化同意 | `utils/privacy.js` | 授权记录绑定协议版本号（`2026-11-30`），协议更新后自动重新征求同意 |
+| 收货位置（按公里计费时需要） | `pages/address-edit/`、`pages/checkout/`、`app.json`、`utils/legal.js` | 仅在商家把运费设为「按公里计费」时使用：地址页「地图选点」（`wx.chooseLocation`，失败回退 `wx.getLocation`）或结算页「获取位置」取得经纬度，用于算配送距离与运费；`app.json` 声明 `permission.scope.userLocation` 与 `requiredPrivateInfos`（chooseLocation/getLocation）；拒绝授权不影响浏览与「按件计费」下单，结算页可改填公里数；隐私政策已明示该采集点 |
 | 头像与昵称（用户主动填写） | `pages/mine/mine.wxml`+`mine.js`、`server/index.js` 的 `/api/my/profile` | 用 `open-type="chooseAvatar"` 选头像、弹窗输入昵称，保存到服务端 `customers` 集合；不调用 `wx.getUserProfile`、不读取微信头像昵称；`/api/upload` 对已登录用户开放且仍限 2MB 图片；`chooseAvatar` 需基础库 2.21.2+，低版本降级为默认头像图标 |
 
 未接入任何第三方广告、统计、社交分享 SDK；仅使用微信登录与微信支付官方能力。
@@ -34,6 +35,7 @@
    - 收集你的**收货地址**：用于商品配送
    - 收集你的**微信登录信息（openid）**：用于识别账号与订单归属
    - 收集你的**头像、昵称**（可选）：由用户在「我的」页面主动选择/填写，仅用于个人中心展示
+   - 收集你的**位置信息**（可选）：仅当商家按配送距离计费时，用户在收货地址「地图选点」或结算页「获取位置」主动授权后取得经纬度，用于计算配送距离与运费；拒绝不影响浏览与下单（可手填公里数）。公众平台需同时勾选「位置信息」并说明用途，否则涉位置接口会被判为未声明
    
    每项都要填写「使用目的」「使用场景」「是否向第三方提供」（配送需向快递服务商提供收货信息，填“是”并说明对象）。
 2. **替换真实运营主体信息**

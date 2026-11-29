@@ -1603,9 +1603,17 @@ const copyDirtyCount = () => Object.keys(copyDirty).length;
 function copyPrevHtml(val) {
   return val ? '<img src="' + esc(adminImage(val)) + '" alt="">' : '<span>未设置</span>';
 }
+// 发货地经纬度的「取当前位置」按钮：用浏览器定位一次填好经度与纬度
+const GEO_KEYS = ['shipping.originLng', 'shipping.originLat'];
 function copyFieldHtml(f) {
   const val = COPY.values[f.key] == null ? '' : COPY.values[f.key];
   const hint = f.hint ? '<div class="hint">' + esc(f.hint) + '</div>' : '';
+  const geoBtn = GEO_KEYS.includes(f.key) ? '<button class="btn gh cp-geo" type="button" data-geo="1">📍 当前位置</button>' : '';
+  if (f.type === 'select') {
+    const opts = (f.options || []).map(o => '<option value="' + esc(o.value) + '"' + (o.value === val ? ' selected' : '') + '>' + esc(o.label) + '</option>').join('');
+    return '<div class="fld"><label>' + esc(f.label) + '</label>' +
+      '<select class="inp" data-k="' + esc(f.key) + '">' + opts + '</select>' + hint + '</div>';
+  }
   if (f.type === 'image') {
     return '<div class="fld full"><label>' + esc(f.label) + '<span class="cp-tip">图片</span></label>' +
       '<div class="cp-img">' +
@@ -1624,7 +1632,8 @@ function copyFieldHtml(f) {
       '<textarea class="inp cp-ta" rows="3" maxlength="' + f.max + '" data-k="' + esc(f.key) + '">' + esc(val) + '</textarea>' + hint + '</div>';
   }
   return '<div class="fld"><label>' + esc(f.label) + '</label>' +
-    '<input class="inp" maxlength="' + f.max + '" data-k="' + esc(f.key) + '" value="' + esc(val) + '">' + hint + '</div>';
+    '<input class="inp" maxlength="' + f.max + '" data-k="' + esc(f.key) + '" value="' + esc(val) + '">' +
+    (geoBtn ? '<div class="cp-imgb" style="margin-top:6px">' + geoBtn + '</div>' : '') + hint + '</div>';
 }
 function markCopyDirty() {
   const n = copyDirtyCount(), st = $('copyState');
@@ -1656,14 +1665,30 @@ function renderCopy() {
       el.addEventListener('change', () => uploadCopyImg(el));
       return;
     }
-    el.addEventListener('input', () => {
+    const onChange = () => {
       copyDirty[el.dataset.k] = el.value;
       syncCopyPrev(el.dataset.k);
       markCopyDirty();
-    });
+    };
+    el.addEventListener('input', onChange);
+    if (el.tagName === 'SELECT') el.addEventListener('change', onChange);
   });
+  form.querySelectorAll('[data-geo]').forEach(b => { b.onclick = fillOriginByGeo; });
   form.querySelectorAll('[data-clear]').forEach(b => { b.onclick = () => setCopyValue(b.dataset.clear, ''); });
   markCopyDirty();
+}
+// 浏览器定位一次，把发货地经纬度填进表单（只改本地表单，点保存才下发）
+function fillOriginByGeo() {
+  if (!navigator.geolocation) { toast('当前浏览器不支持定位'); return; }
+  toast('正在获取当前位置…');
+  navigator.geolocation.getCurrentPosition(pos => {
+    const { latitude, longitude } = pos.coords;
+    setCopyValue('shipping.originLng', longitude.toFixed(6));
+    setCopyValue('shipping.originLat', latitude.toFixed(6));
+    toast('已填入当前位置：' + longitude.toFixed(6) + ', ' + latitude.toFixed(6) + '（记得保存）');
+  }, err => {
+    toast('定位失败：' + (err && err.message ? err.message : '请检查浏览器定位权限，或手动填写经纬度'));
+  }, { enableHighAccuracy: true, timeout: 10000 });
 }
 function uploadCopyImg(el) {
   const f = el.files && el.files[0], k = el.dataset.k;

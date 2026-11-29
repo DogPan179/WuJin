@@ -36,9 +36,23 @@
 
   <block wx:if="{{items.length}}">
     <view class="co-cell"><text class="k">配送方式</text><text class="v">{{s.checkoutDelivery}}</text></view>
+    <view class="co-cell co-km" wx:if="{{distanceMode}}">
+      <text class="k">配送距离</text>
+      <view class="km-box">
+        <block wx:if="{{distanceKm > 0}}">
+          <text class="km">{{distanceKm}} 公里</text>
+          <text class="km-tag">{{distanceSource === 'gps' ? '按收货位置估算' : '手动填写'}}</text>
+        </block>
+        <text class="km-ph" wx:else>未选择收货位置</text>
+        <view class="km-act">
+          <text class="km-btn" bindtap="locate">{{locating ? '定位中…' : '📍 获取位置'}}</text>
+          <input class="km-inp" type="digit" placeholder="或填公里数" value="{{manualKm}}" bindinput="onManualKm" />
+        </view>
+      </view>
+    </view>
     <view class="co-cell">
       <text class="k">运费</text>
-      <text class="v {{fee == 0 ? 'free' : ''}}">{{fee == 0 ? feeFreeLabel : feeLabel}}</text>
+      <text class="v {{feePending ? 'ph' : (fee == 0 ? 'free' : '')}}">{{feePending ? '选择收货位置后计算' : (fee == 0 ? feeFreeLabel : feeLabel)}}</text>
     </view>
     <view class="co-cell" bindtap="openCoupon">
       <text class="k">优惠券</text>

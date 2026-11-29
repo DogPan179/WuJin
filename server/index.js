@@ -151,7 +151,18 @@ function shippingCfg(db) {
   const values = siteCfg.siteValues(db);
   const fee = cents(values['shipping.defaultFee']);
   const freeLine = cents(values['shipping.freeThreshold']);
-  return { fee: fee === null ? 800 : fee, freeLine: freeLine === null ? 9900 : freeLine };
+  const lng = Number(values['shipping.originLng']);
+  const lat = Number(values['shipping.originLat']);
+  const hasOrigin = !!values['shipping.originLng'] && !!values['shipping.originLat']
+    && Number.isFinite(lng) && Number.isFinite(lat)
+    && Math.abs(lng) <= 180 && Math.abs(lat) <= 90 && !(lng === 0 && lat === 0);
+  return {
+    fee: fee === null ? 800 : fee,
+    freeLine: freeLine === null ? 9900 : freeLine,
+    mode: values['shipping.chargeMode'] === 'distance' ? 'distance' : 'goods',
+    origin: hasOrigin ? { lng, lat } : null,
+    values
+  };
 }
 // 单个商品的运费（分）：商品自定义 ship 优先，未设置（空串）时用站点默认运费
 const goodsShip = (db, g) => {
@@ -521,12 +532,19 @@ function parseAddress(b) {
   if (!/^1\d{10}$/.test(phone)) return { error: '收货手机号格式不正确' };
   if (!region.length) return { error: '请选择所在地区' };
   if (detail.length < 2) return { error: '请填写详细地址' };
+  // 收货点坐标（小程序地图选点得到）：按公里计费时用来算配送距离，可缺省
+  const lat = Number(src.lat);
+  const lng = Number(src.lng);
+  const hasPoint = Number.isFinite(lat) && Number.isFinite(lng)
+    && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && !(lat === 0 && lng === 0);
+  const point = hasPoint ? { lat: Math.round(lat * 1e6) / 1e6, lng: Math.round(lng * 1e6) / 1e6 } : {};
   return {
     value: {
       name, phone, region, detail,
       text: text(region.join('') + ' ' + detail, 300),
       tag: text(src.tag, 8) || '家',
-      def: src.def === true
+      def: src.def === true,
+      ...point
     }
   };
 }
@@ -830,9 +848,10 @@ function createServer({ env = process.env, payment = wpay } = {}) {
           if (!it || !safeKey(it.id) || !Number.isSafeInteger(it.count) || it.count < 1 || it.count > 999) return bad(res, 400, '商品或数量无效');
           totals.set(it.id, (totals.get(it.id) || 0) + it.count);
         }
+        const cfg = shippingCfg(current);
         const items = [];
         let subtotal = 0;
-        let shipFee = 0; // 运费按「商品种类」累加：同一商品买多件只收一次该商品的运费
+        let shipFee = 0; // 按件计费：运费按「商品种类」累加，同一商品买多件只收一次该商品的运费
         for (const [id, count] of totals) {
           const g = active.find(x => x.id === id);
           if (!g) return bad(res, 400, '商品不存在或已下架');
@@ -841,14 +860,41 @@ function createServer({ env = process.env, payment = wpay } = {}) {
           if (price === null) return bad(res, 409, '商品价格配置无效');
           items.push({ id, name: g.name, price: price / 100, count, em: g.em, bg: g.bg, image: canonicalImage(g.image) });
           subtotal += price * count;
-          shipFee += goodsShip(current, g);
+          if (cfg.mode === 'goods') shipFee += goodsShip(current, g);
+        }
+        // 按公里计费：用收货点与发货地的直线距离 × 里程系数，再套公里阶梯
+        let distanceKm = null;
+        let distanceSource = '';
+        if (cfg.mode === 'distance') {
+          const lat = Number(b.address && b.address.lat);
+          const lng = Number(b.address && b.address.lng);
+          const hasPoint = Number.isFinite(lat) && Number.isFinite(lng)
+            && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && !(lat === 0 && lng === 0);
+          if (cfg.origin && hasPoint) {
+            distanceKm = siteCfg.billableKm(siteCfg.haversineKm(cfg.origin.lat, cfg.origin.lng, lat, lng), cfg.values);
+            distanceSource = 'gps';
+          } else {
+            const manual = Number(b.distanceKm);
+            if (!Number.isFinite(manual) || manual <= 0 || manual > 500) {
+              return bad(res, 400, cfg.origin ? '请选择收货位置或填写 0–500 公里的配送距离' : '商家未设置发货地，请填写 0–500 公里的配送距离');
+            }
+            distanceKm = siteCfg.billableKm(manual, cfg.values);
+            distanceSource = 'manual';
+          }
+          shipFee = siteCfg.distanceFee(distanceKm, cfg.values);
         }
         // 商品合计达到包邮门槛整单免运费；门槛为 0 表示不设包邮
-        const { freeLine } = shippingCfg(current);
-        const fee = freeLine > 0 && subtotal >= freeLine ? 0 : shipFee;
+        const fee = cfg.freeLine > 0 && subtotal >= cfg.freeLine ? 0 : shipFee;
         if (subtotal + fee > 100000000) return bad(res, 400, '订单金额超限');
         const address = { name: text(b.address?.name, 80), phone: text(b.address?.phone, 11), text: text(b.address?.text, 300) };
         if (!address.name || !address.text) return bad(res, 400, '收货地址不完整');
+        const addrLat = Number(b.address?.lat);
+        const addrLng = Number(b.address?.lng);
+        if (Number.isFinite(addrLat) && Number.isFinite(addrLng)
+          && Math.abs(addrLat) <= 90 && Math.abs(addrLng) <= 180 && !(addrLat === 0 && addrLng === 0)) {
+          address.lat = Math.round(addrLat * 1e6) / 1e6;
+          address.lng = Math.round(addrLng * 1e6) / 1e6;
+        }
         if (typeof b.address?.phone !== 'string' || !/^1\d{10}$/.test(b.address.phone.trim())) return bad(res, 400, '收货手机号格式不正确');
         // 优惠券抵扣（可选）
         const nowStr = fmtNow();
@@ -871,6 +917,11 @@ function createServer({ env = process.env, payment = wpay } = {}) {
           items, fee: fee / 100, discount: discount / 100, total: payable / 100, address, remark: text(b.remark, 500),
           owner: customer.owner, mode: mode === 'mock' ? 'mock' : 'v3'
         };
+        if (distanceKm !== null) {
+          order.feeMode = 'distance';
+          order.distanceKm = distanceKm;
+          order.distanceSource = distanceSource;
+        }
         if (couponId) {
           order.couponId = couponId;
           const uc = current.userCoupons.find(x => x.id === couponId);
@@ -1218,7 +1269,8 @@ function createServer({ env = process.env, payment = wpay } = {}) {
       const mine = () => current.addresses.filter(a => a.owner === me.owner);
       const viewAddress = a => ({
         id: a.id, name: a.name, phone: a.phone, region: Array.isArray(a.region) ? a.region : [],
-        detail: a.detail || '', text: a.text || '', tag: a.tag || '', def: a.def === true
+        detail: a.detail || '', text: a.text || '', tag: a.tag || '', def: a.def === true,
+        lat: Number(a.lat) || 0, lng: Number(a.lng) || 0
       });
       const ordered = () => mine().slice().sort((a, b) => (b.def === true) - (a.def === true) || String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
       if (!aid && method === 'GET') return ok(res, ordered().map(viewAddress));

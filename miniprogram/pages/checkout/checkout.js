@@ -1,7 +1,9 @@
 const api = require('../../utils/api');
 const privacy = require('../../utils/privacy');
 const site = require('../../utils/site');
+const shipping = require('../../utils/shipping');
 const money = n => Number(n || 0).toFixed(2);
+const num = n => { const v = Number(n); return Number.isFinite(v) ? v : 0; };
 
 // 运费以服务端为准：这里按「站点默认运费 / 商品自定义运费 + 包邮门槛」预估，下单后立即用服务端返回的金额覆盖
 const shipCents = n => {
@@ -20,8 +22,20 @@ Page({
     discount: 0, discountText: '0.00', total: '0.00',
     coupon: null, couponId: '', couponText: '', coupons: [], showCoupon: false,
     feeLabel: '', feeFreeLabel: '',
-    remark: '', submitting: false, showPrivacy: false, payStatus: 'unknown', s: {}
+    remark: '', submitting: false, showPrivacy: false, payStatus: 'unknown', s: {},
+    distanceMode: false, distanceKm: 0, distanceSource: '', manualKm: '', locating: false, feePending: false,
+    pointLat: 0, pointLng: 0
   },
+  // 按公里计费时的站点配置（单位：公里 / 元）
+  distanceCfg() {
+    return {
+      lng: site.get('shipping.originLng'), lat: site.get('shipping.originLat'),
+      factor: site.get('shipping.distanceFactor'),
+      tiers: site.get('shipping.tiers'), extraPerKm: site.get('shipping.extraPerKm'),
+      maxFee: site.get('shipping.maxFee'), defaultFee: site.get('shipping.defaultFee')
+    };
+  },
+  isDistanceMode() { return site.get('shipping.chargeMode') === 'distance'; },
 
   onShow() {
     this.applySite();
@@ -43,7 +57,8 @@ Page({
 
   // 应用商家后台配置的文案与图片
   applySite() {
-    const patch = { s: site.snapshot() };
+    const distanceMode = this.isDistanceMode();
+    const patch = { s: site.snapshot(), distanceMode };
     if (this.data.items.length) Object.assign(patch, this.feeLabels(this.data.feeText));
     this.setData(patch);
   },
@@ -51,8 +66,8 @@ Page({
   feeLabels(feeText) {
     const note = site.get('checkout.freeShippingNote');
     const line = siteCents('shipping.freeThreshold', 9900);
-    // 包邮门槛为 0 表示不设包邮，此时不展示「满 x 包邮」
-    const tip = line > 0 ? ('满 ' + money(line / 100) + ' 包邮') : '按件计费';
+    // 包邮门槛为 0 表示不设包邮，此时按当前计费方式提示
+    const tip = line > 0 ? ('满 ' + money(line / 100) + ' 包邮') : (this.isDistanceMode() ? '按公里计费' : '按件计费');
     return { feeLabel: '¥' + feeText + '（' + tip + '）', feeFreeLabel: '¥0.00（' + note + '）' };
   },
 
@@ -62,11 +77,28 @@ Page({
     const ready = privacy.agreed() ? app.loadAddresses() : Promise.resolve([]);
     ready.then(() => {
       this.setData({ addr: app.pickAddress ? app.pickAddress() : null });
+      this.autoLocate();
       this.loadCoupons();
     }).catch(() => {
       this.setData({ addr: app.pickAddress ? app.pickAddress() : null });
+      this.autoLocate();
       this.loadCoupons();
     });
+  },
+
+  // 已选地址带经纬度时自动估算公里数（只读缓存坐标，不额外拉起定位弹窗）
+  autoLocate() {
+    if (!this.isDistanceMode()) return;
+    const addr = this.data.addr;
+    if (!addr || !addr.lat || !addr.lng || this.data.distanceSource === 'manual') return;
+    const cfg = this.distanceCfg();
+    const from = shipping.origin({ lng: cfg.lng, lat: cfg.lat });
+    if (!from) return;
+    const direct = shipping.haversineKm(from.lat, from.lng, Number(addr.lat), Number(addr.lng));
+    const km = shipping.billableKm(direct, cfg.factor);
+    if (Math.abs(km - num(this.data.distanceKm)) < 0.01 && this.data.distanceSource === 'gps') return;
+    this.setData({ distanceKm: km, distanceSource: 'gps' });
+    this.estimate();
   },
 
   resolveItems() {
@@ -77,26 +109,50 @@ Page({
     } else {
       items = getApp().globalData.cart.filter(i => i.checked).map(i => Object.assign({}, i));
     }
+    const distanceMode = this.isDistanceMode();
     const defFee = siteCents('shipping.defaultFee', 800);
     items = items.map(i => {
-      // 商品自定义运费优先，留空跟随默认运费；同一商品多件只收一次
-      const own = i.ship === '' || i.ship == null ? defFee : shipCents(i.ship);
+      // 按公里计费时不再按件收商品运费；按件计费时商品自定义运费优先，留空跟随默认运费
+      const own = distanceMode ? 0 : (i.ship === '' || i.ship == null ? defFee : shipCents(i.ship));
       return Object.assign({}, i, { priceText: money(i.price), shipCents: own, shipText: money(own / 100) });
     });
     const sub = items.reduce((s, i) => s + i.price * i.count, 0);
-    const shipTotal = items.reduce((s, i) => s + i.shipCents, 0);
-    const freeLine = siteCents('shipping.freeThreshold', 9900);
-    const subCents = Math.round(sub * 100);
-    const fee = items.length === 0 ? 0 : (freeLine > 0 && subCents >= freeLine ? 0 : shipTotal) / 100;
     this._sub = Math.round(sub * 100) / 100;
-    const patch = Object.assign({
+    this.setData({
       items,
       count: items.reduce((s, i) => s + i.count, 0),
-      subText: money(sub),
-      freeShip: items.length > 0 && shipTotal > 0 && fee === 0,
-      fee, feeText: money(fee)
-    }, this.feeLabels(money(fee)));
-    this.setData(patch);
+      subText: money(sub)
+    });
+    this.estimate();
+  },
+
+  // 根据计费方式 + 配送距离 + 包邮门槛计算运费并刷新金额
+  estimate() {
+    const items = this.data.items || [];
+    const distanceMode = this.isDistanceMode();
+    const subCents = Math.round((this._sub || 0) * 100);
+    const freeLine = siteCents('shipping.freeThreshold', 9900);
+    const km = num(this.data.distanceKm);
+    let hadFee = false;
+    let fee = 0;
+    if (items.length === 0) {
+      fee = 0;
+    } else if (distanceMode) {
+      hadFee = km > 0;
+      if (hadFee) fee = shipping.distanceFeeCents(km, this.distanceCfg()) / 100;
+    } else {
+      hadFee = items.reduce((s, i) => s + i.shipCents, 0) > 0;
+      fee = items.reduce((s, i) => s + i.shipCents, 0) / 100;
+    }
+    if (freeLine > 0 && subCents >= freeLine) fee = 0;
+    // 按公里计费、还没取到距离且未达包邮门槛时不显示 ¥0.00，避免被误读成包邮
+    const feePending = distanceMode && items.length > 0 && !(km > 0) && !(freeLine > 0 && subCents >= freeLine);
+    this.setData(Object.assign({
+      fee,
+      feeText: money(fee),
+      feePending,
+      freeShip: items.length > 0 && hadFee && fee === 0
+    }, this.feeLabels(money(fee))));
     this.compute();
   },
 
@@ -218,6 +274,51 @@ Page({
     this.compute();
   },
 
+  /* ---- 按公里计费：取收货点位置，换算计费里程 ---- */
+  // 打开地图选点（用户可在微信地图里拖动/搜索），拿到经纬度后按直线距离 × 里程系数算公里数
+  locate() {
+    const cfg = this.distanceCfg();
+    const from = shipping.origin({ lng: cfg.lng, lat: cfg.lat });
+    if (!from) {
+      wx.showToast({ title: '商家未设置发货地，请手动填写公里数', icon: 'none', duration: 2500 });
+      return;
+    }
+    if (this.data.locating) return;
+    this.setData({ locating: true });
+    const done = res => {
+      this.setData({ locating: false });
+      if (!res || !res.latitude || !res.longitude) return;
+      const direct = shipping.haversineKm(from.lat, from.lng, res.latitude, res.longitude);
+      const km = shipping.billableKm(direct, cfg.factor);
+      this.setData({ distanceKm: km, distanceSource: 'gps', pointLat: res.latitude, pointLng: res.longitude });
+      this.estimate();
+      wx.showToast({ title: '距发货地约 ' + km.toFixed(1) + ' 公里', icon: 'none' });
+    };
+    const fail = err => {
+      this.setData({ locating: false });
+      const msg = (err && err.errMsg) || '';
+      if (msg.indexOf('cancel') >= 0) return;
+      wx.showToast({ title: '定位失败，请手动填写公里数', icon: 'none', duration: 2500 });
+    };
+    if (typeof wx.chooseLocation === 'function') {
+      wx.chooseLocation({ success: done, fail });
+      return;
+    }
+    wx.getLocation({
+      type: 'gcj02',
+      success: loc => done({ latitude: loc.latitude, longitude: loc.longitude }),
+      fail
+    });
+  },
+
+  // 手动填写公里数（定位不可用、或用户想自己核对时用）
+  onManualKm(e) {
+    const raw = String(e.detail.value || '').replace(/[^\d.]/g, '');
+    const km = Math.min(500, num(raw));
+    this.setData({ manualKm: e.detail.value, distanceKm: km, distanceSource: raw ? 'manual' : '' });
+    this.estimate();
+  },
+
   pickAddr() { wx.navigateTo({ url: '/pages/address-edit/address-edit?pick=1' }); },
   onRemark(e) { this.setData({ remark: e.detail.value }); },
 
@@ -241,6 +342,10 @@ Page({
       return;
     }
     if (!items.length) { wx.showToast({ title: '没有待结算商品', icon: 'none' }); return; }
+    if (this.isDistanceMode() && !(num(this.data.distanceKm) > 0)) {
+      wx.showToast({ title: '请先点击「获取位置」或填写配送公里数', icon: 'none', duration: 2500 });
+      return;
+    }
     if (!/^1\d{10}$/.test(addr.phone)) { wx.showToast({ title: '收货手机号格式不正确', icon: 'none' }); return; }
     if (payStatus === 'disabled' || payStatus === 'unconfigured') {
       wx.showToast({ title: '在线支付暂未开通，请联系商家', icon: 'none' });
@@ -256,6 +361,19 @@ Page({
       fee, total: Number(total), remark,
       address: { name: addr.name, phone: addr.phone, text: addr.region.join('') + ' ' + addr.detail }
     };
+    // 按公里计费：位置可用时带上收货点经纬度（服务端自己算距离），否则带手填公里数
+    if (this.isDistanceMode()) {
+      const km = num(this.data.distanceKm);
+      // 结算页「获取位置」选的点优先，其次用地址簿里的坐标；两者都没有才送手填公里数
+      const lat = num(this.data.pointLat) || num(addr.lat);
+      const lng = num(this.data.pointLng) || num(addr.lng);
+      if (this.data.distanceSource === 'gps' && lat && lng) {
+        payload.address.lat = lat;
+        payload.address.lng = lng;
+      } else if (km > 0) {
+        payload.distanceKm = km;
+      }
+    }
     // 用户券（userCoupons.id）：服务端校验归属/未使用/未过期/门槛并计算优惠
     if (couponId) payload.couponId = couponId;
 

@@ -26,6 +26,9 @@
 .f-row .v { flex: 1; text-align: left; font-size: 28rpx; }
 .f-row .v.full { text-align: left; width: 100%; }
 .f-row .ph { color: #C4C9D1; }
+.loc { flex: 1; display: flex; align-items: center; gap: 16rpx; justify-content: flex-end; }
+.loc .loc-t { font-size: 24rpx; color: #9AA1AC; text-align: right; }
+.loc .loc-a { font-size: 24rpx; color: #2F6FED; flex-shrink: 0; }
 .tags { display: flex; gap: 16rpx; flex: 1; }
 .tp { font-size: 24rpx; background: #F5F6F8; color: #5A616B; padding: 10rpx 26rpx; border-radius: 24rpx; }
 .tp.on { background: #FFF0E4; color: #E86A05; font-weight: 600; border: 2rpx solid #FFD9BC; }

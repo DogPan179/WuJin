@@ -41,6 +41,10 @@
     ]
   },
   "style": "v2",
+  "permission": {
+    "scope.userLocation": { "desc": "用于按配送距离计算运费" }
+  },
+  "requiredPrivateInfos": ["chooseLocation", "getLocation"],
   "sitemapLocation": "sitemap.json"
 }
 

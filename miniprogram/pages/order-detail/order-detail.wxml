@@ -40,7 +40,7 @@
       </view>
       <view class="sum">
         <view class="srow"><text>商品合计</text><text>¥{{order.goodsText}}</text></view>
-        <view class="srow" wx:if="{{order.feeText}}"><text>运费</text><text>¥{{order.feeText}}</text></view>
+        <view class="srow" wx:if="{{order.feeText}}"><text>运费{{order.distanceKm ? '（' + order.distanceKm + ' 公里）' : ''}}</text><text>¥{{order.feeText}}</text></view>
         <view class="srow dsc" wx:if="{{order.discountText}}"><text>优惠</text><text>-¥{{order.discountText}}</text></view>
         <view class="srow total"><text>实付款（共 {{order.count}} 件）</text><text>¥{{order.totalText}}</text></view>
       </view>
