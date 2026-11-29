@@ -4,6 +4,7 @@
 const USE_MOCK = location.protocol === 'file:';
 const API = '/admin';
 const adminImage = src => !USE_MOCK && src.startsWith('/uploads/') ? API + src : src;
+const MAX_IMAGES = 12; // 商品实物图上限（与后端一致）
 
 const STATUS = { pending: '待付款', paid: '待发货', shipped: '待收货', done: '已完成', refunding: '退款中', refunded: '已退款', closed: '已取消' };
 const PILL = { pending: 'y', paid: 'b', shipped: 'p', done: 'g', refunding: 'r', refunded: 'n', closed: 'n' };
@@ -291,8 +292,10 @@ function catName(key) {
   return c ? c.name : key;
 }
 function thumbHtml(g, size) {
-  if (g.image) return '<img src="' + esc(adminImage(g.image)) + '" alt="">';
-  return '<span>' + esc(g.em || '📦') + '</span>';
+  const n = Array.isArray(g.imageList) ? g.imageList.length : (g.image ? 1 : 0);
+  const badge = n > 1 ? '<span class="th-n">' + n + '</span>' : '';
+  if (g.image) return '<img src="' + esc(adminImage(g.image)) + '" alt="">' + badge;
+  return '<span>' + esc(g.em || '📦') + '</span>' + badge;
 }
 
 /* ================= 导航 ================= */
@@ -541,18 +544,33 @@ function detailGoods(id) {
     g.name + '\n分类：' + catName(g.cat) + '　售价：¥' + money(g.price) +
     '\n运费：' + (g.ship === '' || g.ship == null ? '默认（跟随站点设置）' : '¥' + money(g.ship) + ' / 件商品') +
     '\n库存：' + g.stock + '　销量：' + (g.sales || 0) + '　状态：' + (g.on !== false ? '在售' : '已下架') +
+    '\n商品图：' + (Array.isArray(g.imageList) ? g.imageList.length : (g.image ? 1 : 0)) + ' 张（第 1 张为主图）' +
     '\n标签：' + (g.tags || []).join('、') + '　描述：' + (g.desc || '（无）'));
 }
 function renderUploader() {
   const area = $('upArea');
   area.querySelectorAll('.uth').forEach(n => n.remove());
   const html = S.images.map((src, i) =>
-    '<div class="uth"><img src="' + esc(adminImage(src)) + '" alt=""><span class="x" onclick="Admin.rmImg(' + i + ')">×</span>' +
-    (i === 0 ? '<span class="ok">主图</span>' : '') + '</div>').join('');
+    '<div class="uth">' +
+    '<img src="' + esc(adminImage(src)) + '" alt="" title="点击预览" onclick="Admin.previewImg(' + i + ')">' +
+    '<span class="x" onclick="Admin.rmImg(' + i + ')">×</span>' +
+    (i === 0 ? '<span class="ok">主图</span>' : '') +
+    (S.images.length > 1 ? '<span class="mv">' +
+      (i > 0 ? '<b title="左移" onclick="Admin.moveImg(' + i + ',-1)">◀</b>' : '<i></i>') +
+      (i < S.images.length - 1 ? '<b title="右移" onclick="Admin.moveImg(' + i + ',1)">▶</b>' : '<i></i>') +
+      '</span>' : '') +
+    '</div>').join('');
   area.insertAdjacentHTML('afterbegin', html);
-  $('upHint').textContent = S.images.length ? ('已上传 ' + S.images.length + ' 张，最多 9 张 · 第 1 张为主图') : '尚未上传图片';
+  $('upHint').textContent = S.images.length ? ('已上传 ' + S.images.length + '/' + MAX_IMAGES + ' 张 · 第 1 张为主图，小程序详情页按顺序轮播') : '尚未上传图片';
 }
 function rmImg(i) { S.images.splice(i, 1); renderUploader(); }
+function moveImg(i, step) {
+  const j = i + step;
+  if (j < 0 || j >= S.images.length) return;
+  const t = S.images[i]; S.images[i] = S.images[j]; S.images[j] = t;
+  renderUploader();
+}
+function previewImg(i) { window.open(adminImage(S.images[i]), '_blank'); }
 
 function saveGoods(forceOn) {
   const name = $('fName').value.trim();
@@ -1957,18 +1975,22 @@ function boot() {
   $('upFile').addEventListener('change', e => {
     const files = Array.from(e.target.files || []);
     files.forEach(f => {
-      if (S.images.length >= 9) { toast('最多 9 张'); return; }
+      if (S.images.length >= MAX_IMAGES) { toast('最多 ' + MAX_IMAGES + ' 张'); return; }
       if (f.size > 2 * 1024 * 1024) { toast('单张不能超过 2MB：' + f.name); return; }
       const rd = new FileReader();
       rd.onload = () => {
-        S.images.push(rd.result);
+        const slot = S.images.push(rd.result) - 1;
         renderUploader();
         if (USE_MOCK) { toast('图片已添加（保存在浏览器本地）'); return; }
         api('/api/upload', { name: f.name, data: rd.result }).then(d => {
-          S.images[S.images.length - 1] = d.url;
+          if (S.images[slot] === rd.result) S.images[slot] = d.url;
           renderUploader();
           toast('图片已上传');
-        }).catch(err => { toast('上传失败：' + err.message); });
+        }).catch(err => {
+          if (S.images[slot] === rd.result) S.images.splice(slot, 1);
+          renderUploader();
+          toast('上传失败：' + err.message);
+        });
       };
       rd.readAsDataURL(f);
     });
@@ -2021,7 +2043,7 @@ function boot() {
 }
 
 window.Admin = {
-  go, editGoods, detailGoods, removeGoods, toggleGoods, rmImg,
+  go, editGoods, detailGoods, removeGoods, toggleGoods, rmImg, moveImg, previewImg,
   editCat, removeCat, toggleCat, newCat,
   setOrdTab, detailOrder, closeOrder, shipOrder, refundOrder, exportCsv, toastMsg: toast, toggleOffline, payQuery,
   loadFlows, flowPage, exportFlows,

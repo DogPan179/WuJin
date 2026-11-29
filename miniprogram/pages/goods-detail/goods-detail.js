@@ -9,6 +9,8 @@ Page({
     id: '',
     loading: true,
     g: null,
+    heroImages: [],
+    heroIndex: 0,
     priceText: '',
     oldText: '',
     paramRows: [],
@@ -55,6 +57,8 @@ Page({
       this.setData({
         loading: false,
         g,
+        heroImages: (g.images && g.images.length) ? g.images.slice() : (g.image ? [api.imageUrl(g.image)] : []),
+        heroIndex: 0,
         priceText: money(g.price),
         oldText: g.old ? money(g.old) : '',
         paramRows: this.rowsFor(g),
@@ -107,6 +111,15 @@ Page({
     const urls = (this.data.shownReviews[Number(i)].images || []);
     if (!urls.length) return;
     wx.previewImage({ current: src, urls });
+  },
+
+  onHeroChange(e) {
+    this.setData({ heroIndex: e.detail.current || 0 });
+  },
+  previewHero(e) {
+    const urls = this.data.heroImages;
+    if (!urls.length) return;
+    wx.previewImage({ current: urls[Number(e.currentTarget.dataset.i) || 0], urls });
   },
 
   rowsFor(g) {

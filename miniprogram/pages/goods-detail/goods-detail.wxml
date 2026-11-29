@@ -5,10 +5,17 @@
 
 <view class="page" wx:if="{{g}}">
   <view class="hero" style="background: linear-gradient(160deg, {{g.bg}}, #FFEBDA);">
-    <image wx:if="{{g.image}}" src="{{g.image}}" mode="aspectFill" class="hero-img"></image>
+    <swiper wx:if="{{heroImages.length}}" class="hero-sw" current="{{heroIndex}}" circular="{{heroImages.length > 1}}" bindchange="onHeroChange">
+      <swiper-item wx:for="{{heroImages}}" wx:key="*this">
+        <image src="{{item}}" mode="aspectFill" class="hero-img" data-i="{{index}}" bindtap="previewHero"></image>
+      </swiper-item>
+    </swiper>
     <text wx:else class="em">{{g.em}}</text>
     <text class="cap">{{s.goodsCaption}}</text>
-    <view class="dots"><i></i><i></i><i></i></view>
+    <view class="dots" wx:if="{{heroImages.length > 1}}">
+      <i wx:for="{{heroImages}}" wx:key="*this" class="{{index === heroIndex ? 'on' : ''}}"></i>
+    </view>
+    <view class="idx" wx:if="{{heroImages.length > 1}}">{{heroIndex + 1}}/{{heroImages.length}}</view>
   </view>
 
   <view class="price-bar">

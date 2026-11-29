@@ -94,9 +94,21 @@ function customerRequest(path, data, method) {
   }));
 }
 
+// 商品图补全：image 是主图、imageList 是全部图片，统一把 /uploads/ 相对路径补成可访问地址，
+// 并生成 images（主图在前、去重）供详情页轮播/预览使用。无图片时保持空数组。
 function withImage(item) {
-  if (!item || !item.image || item.image.indexOf('/uploads/') !== 0) return item;
-  return Object.assign({}, item, { image: config.apiBase + item.image });
+  if (!item) return item;
+  const out = [];
+  [item.image].concat(Array.isArray(item.imageList) ? item.imageList : []).forEach(v => {
+    const u = imageUrl(v);
+    if (u && out.indexOf(u) < 0) out.push(u);
+  });
+  const patch = { images: out };
+  if (out.length) {
+    patch.image = out[0];
+    patch.imageList = out;
+  }
+  return Object.assign({}, item, patch);
 }
 
 function withOrderImages(order) {
@@ -623,7 +635,7 @@ module.exports = {
   listFavorites, addFavorite, removeFavorite,
   getGoodsReviews, submitReview,
   listCoupons, claimCoupon, listMyCoupons,
-  imageUrl, uploadImage, logout,
+  imageUrl, uploadImage, logout, withImage, withOrderImages,
   getProfile, saveProfile,
   isNetworkError, networkErrorText
 };

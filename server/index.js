@@ -480,11 +480,22 @@ function rasterType(buf) {
   if (buf.length >= 20 && buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP') return 'webp';
   return '';
 }
+// 商品实物图：image 是主图，imageList 是全部图片。统一为「主图在前、去重」的有序列表，图片可以是
+// 本站 /uploads/ 相对路径或 https 外链（canonicalImage 负责校验）。
+function goodsPhotos(g) {
+  const out = [];
+  [g.image].concat(Array.isArray(g.imageList) ? g.imageList : []).forEach(v => {
+    const u = canonicalImage(v);
+    if (u && out.indexOf(u) < 0) out.push(u);
+  });
+  return out;
+}
 function projectGoods(g) {
-  const { id, name, cat, price, old, stock, sales, tags, desc, image, imageList, on, hot, em, bg, ship } = g;
+  const { id, name, cat, price, old, stock, sales, tags, desc, on, hot, em, bg, ship } = g;
   // ship 为空串表示「未单独设置，跟随站点默认运费」；数字表示该商品每件单独收费
   const shipOut = ship === '' || ship == null ? '' : (cents(ship) === null ? '' : Number(ship));
-  return { id, name, cat, price, old, stock, sales, tags, desc, image: canonicalImage(image), imageList: (Array.isArray(imageList) ? imageList : []).map(canonicalImage).filter(Boolean), on, hot, em, bg, ship: shipOut };
+  const photos = goodsPhotos(g);
+  return { id, name, cat, price, old, stock, sales, tags, desc, image: photos[0] || '', imageList: photos, on, hot, em, bg, ship: shipOut };
 }
 const publicCategories = db => db.cats.filter(c => c.on === true);
 function publicGoods(db) {
@@ -1647,10 +1658,15 @@ function createServer({ env = process.env, payment = wpay } = {}) {
         // 运费留空 = 跟随站点默认运费；填写时按元校验，最多两位小数
         const shipIn = b.ship === '' || b.ship == null ? '' : cents(b.ship);
         if (!name || !current.cats.some(c => c.key === b.cat) || price === null || old === null || shipIn === null || (b.id && !safeKey(b.id))) return bad(res, 400, '商品字段无效');
-        const imageList = (Array.isArray(b.imageList) ? b.imageList.slice(0, 12) : [b.image]).map(canonicalImage).filter(Boolean);
+        // 商品实物图：image 是主图，imageList 是全部图片（主图在前、去重、最多 12 张）
+        const imageList = [];
+        [canonicalImage(b.image)].concat(Array.isArray(b.imageList) ? b.imageList.slice(0, 12) : []).forEach(v => {
+          const u = canonicalImage(v);
+          if (u && imageList.indexOf(u) < 0 && imageList.length < 12) imageList.push(u);
+        });
         const norm = { name, cat: b.cat, price: price / 100, old: old === '' ? '' : old / 100, stock: nonnegativeInt(b.stock), sales: nonnegativeInt(b.sales),
           tags: Array.isArray(b.tags) ? b.tags.slice(0, 20).map(t => text(t, 32)).filter(Boolean) : [], desc: text(b.desc, 8000),
-          image: canonicalImage(b.image) || imageList[0] || '', imageList, on: b.on !== false, hot: b.hot === true, em: text(b.em, 12) || '📦', bg: color(b.bg, '#F2F4F7'),
+          image: imageList[0] || '', imageList, on: b.on !== false, hot: b.hot === true, em: text(b.em, 12) || '📦', bg: color(b.bg, '#F2F4F7'),
           ship: shipIn === '' ? '' : shipIn / 100 };
         let g = current.goods.find(x => x.id === b.id);
         if (!g) {

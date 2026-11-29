@@ -64,6 +64,7 @@ order.reviewed   // 布尔，派生：该订单已评价
 
 ### 商品与评价
 - 商品投影（`GET /api/goods`、`GET /api/goods/:id`、收藏/评价里的 `goods`）含 `ship`：元/件商品的运费，`''` 表示跟随站点默认运费
+- **商品图集**：`goods.imageList` 是商品图的有序数组（最多 12 张，**第 1 张为主图**），商品投影同时输出 `image: imageList[0] || ''`（兼容老字段）与 `imageList`；服务端保存时把 `image` 与提交的 `imageList` 合并去重、按提交顺序截断到 12 张（`image` 为空时取第一张图）。后台「商品 → 商品图」支持多选上传、◀ ▶ 调序、设为主图、删除、点击预览；小程序商品详情顶部按顺序轮播，多图时显示指示点与「当前/总数」角标，点击图片调用 `wx.previewImage` 放大
 - `GET /api/goods/:id` 追加字段：`rating`（平均分，1 位小数，无评价为 0）、`reviewCount`、`favorited`（带 token 时）
 - `GET /api/goods/:id/reviews?page=1&size=10` →
   `{ list: [{ id, nick, rating, content, images, createdAt }], total, page, size, avgRating }`
