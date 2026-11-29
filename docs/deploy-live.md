@@ -53,6 +53,20 @@
 - `/api/site` 的 `values` 已含 `shipping.defaultFee:"8"` 与 `shipping.freeThreshold:"99"`。
 - 安装文件含运费代码：`/opt/wujin/app/server/index.js` 第 835/844/848 行的 `shipFee`/`goodsShip`/`freeLine` 计算；`/opt/wujin/app/admin/index.html` 含 `fShip` 输入框（2 处）与「运费」文案（8 处）；`/opt/wujin/app/admin/assets/admin.js` 含 58 处 `ship`、4 处「运费」。
 
+端到端演练（在服务器上用 `/var/lib/wujin/db.json` 副本起 `MOCK_PAY` 桩，端口随机，**未触碰生产数据**）：
+
+| 步骤 | 结果 |
+| --- | --- |
+| `GET /api/goods` | 9 条，全部带 `ship` |
+| `GET /admin/api/goods`（BASIC） | 10 条，全部带 `ship` |
+| `GET /api/site` | `shipping.defaultFee="8"`、`shipping.freeThreshold="99"` |
+| `POST /admin/api/goods` 把某商品 `ship` 设为 `12.5` | 200，回读 `ship:12.5` |
+| 该商品买 2 件 | `fee=12.5`（同商品多件只收一次），`total=46.1` |
+| 该商品 + 另一商品混买（合计超 99） | `fee=0`（达门槛整单免运费） |
+| 该商品买 10 件 | `fee=0`（达门槛） |
+
+发布后核对：`/var/lib/wujin/db.json` 仍是发布前的 53034 B、mtime `2026-11-29 05:45:56`，61 条订单未被改动；`/etc/wujin/wujin.env` 未改；演练临时目录 `/tmp/shipcheck`、`/tmp/wujin-release-20261129-202134` 均已删除。
+
 回滚：`tar -xzf /var/backups/wujin/app-20261129-202134.tar.gz -C /opt/wujin/app && systemctl restart wujin`。`/tmp/wujin-release-20261129-202134` 安装后已清理。
 
 ## 2026-11-29 发布（头像保存修复）
