@@ -25,7 +25,7 @@
       </view>
       <view class="bd">
         <view class="nm">{{item.name}}</view>
-        <view class="sp">编号 {{item.id}}<text wx:if="{{!freeShip && item.shipCents > 0}}"> · 运费 ¥{{item.shipText}}</text></view>
+        <view class="sp">编号 {{item.id}}</view>
       </view>
       <view class="rt">
         <view class="pr">¥{{item.priceText}}</view>
@@ -51,27 +51,13 @@
       </view>
     </view>
     <view class="co-cell" wx:else><text class="k">配送方式</text><text class="v">{{deliveryText}}</text></view>
-    <view class="co-cell co-km" wx:if="{{distanceMode && !pickupMode}}">
-      <text class="k">配送距离</text>
-      <view class="km-box">
-        <block wx:if="{{distanceKm > 0}}">
-          <text class="km">{{distanceKm}} 公里</text>
-          <text class="km-tag">{{distanceSource === 'gps' ? '按收货位置估算' : '手动填写'}}</text>
-        </block>
-        <text class="km-ph" wx:else>未选择收货位置</text>
-        <view class="km-act">
-          <text class="km-btn" bindtap="locate">{{locating ? '定位中…' : '📍 获取位置'}}</text>
-          <input class="km-inp" type="digit" placeholder="或填公里数" value="{{manualKm}}" bindinput="onManualKm" />
-        </view>
-      </view>
-    </view>
-    <view class="co-cell" wx:if="{{weightMode && !pickupMode}}">
+    <view class="co-cell" wx:if="{{!pickupMode}}">
       <text class="k">总重量</text>
       <text class="v">{{weightText}} kg</text>
     </view>
     <view class="co-cell">
       <text class="k">运费</text>
-      <text class="v {{feePending ? 'ph' : (fee == 0 ? 'free' : '')}}">{{feePending ? '选择收货位置后计算' : (fee == 0 ? feeFreeLabel : feeLabel)}}</text>
+      <text class="v {{fee == 0 ? 'free' : ''}}">{{fee == 0 ? feeFreeLabel : feeLabel}}</text>
     </view>
     <view class="co-cell" bindtap="openCoupon">
       <text class="k">优惠券</text>

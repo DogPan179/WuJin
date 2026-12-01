@@ -491,7 +491,6 @@ function renderGoods() {
     '<td><div class="gcell"><span class="th">' + thumbHtml(g) + '</span><div><div class="nm">' + esc(g.name) + '</div><div class="id">' + esc(g.id) + '</div></div></div></td>' +
     '<td>' + esc(catName(g.cat)) + '</td>' +
     '<td><b>¥' + money(g.price) + '</b></td>' +
-    '<td>' + (g.ship === '' || g.ship == null ? '<span class="id">默认</span>' : '¥' + money(g.ship)) + '</td>' +
     '<td>' + (g.weight === '' || g.weight == null ? '<span class="id">默认</span>' : weightText(g.weight)) + '</td>' +
     '<td' + (g.stock < 10 ? ' style="color:#E5484D;font-weight:700"' : '') + '>' + g.stock + '</td>' +
     '<td>' + (g.sales || 0) + '</td>' +
@@ -500,7 +499,7 @@ function renderGoods() {
     '<button class="lnk" onclick="Admin.detailGoods(\'' + esc(g.id) + '\')">详情</button>' +
     '<button class="lnk r" onclick="Admin.removeGoods(\'' + esc(g.id) + '\')">删除</button></td>' +
     '</tr>').join('')
-    : '<tr><td colspan="10" class="empty-row">没有匹配的商品</td></tr>';
+    : '<tr><td colspan="9" class="empty-row">没有匹配的商品</td></tr>';
 
   $('goodsPager').textContent = '共 ' + total + ' 条 · 第 ' + S.gPage + '/' + pages + ' 页';
 }
@@ -510,7 +509,7 @@ function resetForm() {
   S.images = [];
   $('formTitle').textContent = '基本信息';
   $('newMenuText').textContent = '新建商品';
-  ['fName', 'fSku', 'fPrice', 'fOld', 'fShip', 'fWeight', 'fTags', 'fDesc'].forEach(id => $(id).value = '');
+  ['fName', 'fSku', 'fPrice', 'fOld', 'fWeight', 'fTags', 'fDesc'].forEach(id => $(id).value = '');
   $('fStock').value = ''; $('fSales').value = '0';
   $('fSwOn').classList.add('on'); $('fOnText').textContent = '已开启';
   $('fSwRec').classList.add('on'); $('fRecText').textContent = '已开启';
@@ -530,7 +529,6 @@ function editGoods(id) {
   $('fOld').value = g.old || '';
   $('fStock').value = g.stock;
   $('fSales').value = g.sales || 0;
-  $('fShip').value = g.ship === '' || g.ship == null ? '' : g.ship;
   $('fWeight').value = g.weight === '' || g.weight == null ? '' : g.weight;
   $('fTags').value = (g.tags || []).join(',');
   $('fDesc').value = g.desc || '';
@@ -546,7 +544,6 @@ function detailGoods(id) {
   if (!g) return;
   dialog('商品详情 · ' + g.id,
     g.name + '\n分类：' + catName(g.cat) + '　售价：¥' + money(g.price) +
-    '\n运费：' + (g.ship === '' || g.ship == null ? '默认（跟随站点设置）' : '¥' + money(g.ship) + ' / 件商品') +
     '\n重量：' + (g.weight === '' || g.weight == null ? '默认（跟随站点设置）' : weightText(g.weight) + ' / 件') +
     '\n库存：' + g.stock + '　销量：' + (g.sales || 0) + '　状态：' + (g.on !== false ? '在售' : '已下架') +
     '\n商品图：' + (Array.isArray(g.imageList) ? g.imageList.length : (g.image ? 1 : 0)) + ' 张（第 1 张为主图）' +
@@ -589,16 +586,13 @@ function saveGoods(forceOn) {
 
   const on = forceOn ? true : $('fSwOn').classList.contains('on');
   const hot = $('fSwRec').classList.contains('on');
-  const shipRaw = $('fShip').value.trim();
-  const ship = shipRaw === '' ? '' : parseFloat(shipRaw);
-  if (ship !== '' && !(ship >= 0)) { toast('请填写正确的运费'); $('fShip').focus(); return; }
   const weightRaw = $('fWeight').value.trim();
   if (weightRaw !== '' && !/^\d{1,3}(?:\.\d{1,3})?$/.test(weightRaw)) { toast('请填写正确的重量（kg，最多三位小数）'); $('fWeight').focus(); return; }
   const weight = weightRaw === '' ? '' : parseFloat(weightRaw);
   const payload = {
     name, cat, price,
     old: $('fOld').value ? parseFloat($('fOld').value) : '',
-    ship, weight,
+    weight,
     stock, sales: parseInt($('fSales').value, 10) || 0,
     tags: $('fTags').value.split(/[,，]/).map(s => s.trim()).filter(Boolean),
     desc: $('fDesc').value.trim(),
@@ -1652,12 +1646,9 @@ const copyDirtyCount = () => Object.keys(copyDirty).length;
 function copyPrevHtml(val) {
   return val ? '<img src="' + esc(adminImage(val)) + '" alt="">' : '<span>未设置</span>';
 }
-// 发货地经纬度的「取当前位置」按钮：用浏览器定位一次填好经度与纬度
-const GEO_KEYS = ['shipping.originLng', 'shipping.originLat'];
 function copyFieldHtml(f) {
   const val = COPY.values[f.key] == null ? '' : COPY.values[f.key];
   const hint = f.hint ? '<div class="hint">' + esc(f.hint) + '</div>' : '';
-  const geoBtn = GEO_KEYS.includes(f.key) ? '<button class="btn gh cp-geo" type="button" data-geo="1">📍 当前位置</button>' : '';
   if (f.type === 'select') {
     const opts = (f.options || []).map(o => '<option value="' + esc(o.value) + '"' + (o.value === val ? ' selected' : '') + '>' + esc(o.label) + '</option>').join('');
     return '<div class="fld"><label>' + esc(f.label) + '</label>' +
@@ -1681,8 +1672,7 @@ function copyFieldHtml(f) {
       '<textarea class="inp cp-ta" rows="3" maxlength="' + f.max + '" data-k="' + esc(f.key) + '">' + esc(val) + '</textarea>' + hint + '</div>';
   }
   return '<div class="fld"><label>' + esc(f.label) + '</label>' +
-    '<input class="inp" maxlength="' + f.max + '" data-k="' + esc(f.key) + '" value="' + esc(val) + '">' +
-    (geoBtn ? '<div class="cp-imgb" style="margin-top:6px">' + geoBtn + '</div>' : '') + hint + '</div>';
+    '<input class="inp" maxlength="' + f.max + '" data-k="' + esc(f.key) + '" value="' + esc(val) + '">' + hint + '</div>';
 }
 function markCopyDirty() {
   const n = copyDirtyCount(), st = $('copyState');
@@ -1722,22 +1712,8 @@ function renderCopy() {
     el.addEventListener('input', onChange);
     if (el.tagName === 'SELECT') el.addEventListener('change', onChange);
   });
-  form.querySelectorAll('[data-geo]').forEach(b => { b.onclick = fillOriginByGeo; });
   form.querySelectorAll('[data-clear]').forEach(b => { b.onclick = () => setCopyValue(b.dataset.clear, ''); });
   markCopyDirty();
-}
-// 浏览器定位一次，把发货地经纬度填进表单（只改本地表单，点保存才下发）
-function fillOriginByGeo() {
-  if (!navigator.geolocation) { toast('当前浏览器不支持定位'); return; }
-  toast('正在获取当前位置…');
-  navigator.geolocation.getCurrentPosition(pos => {
-    const { latitude, longitude } = pos.coords;
-    setCopyValue('shipping.originLng', longitude.toFixed(6));
-    setCopyValue('shipping.originLat', latitude.toFixed(6));
-    toast('已填入当前位置：' + longitude.toFixed(6) + ', ' + latitude.toFixed(6) + '（记得保存）');
-  }, err => {
-    toast('定位失败：' + (err && err.message ? err.message : '请检查浏览器定位权限，或手动填写经纬度'));
-  }, { enableHighAccuracy: true, timeout: 10000 });
 }
 function uploadCopyImg(el) {
   const f = el.files && el.files[0], k = el.dataset.k;

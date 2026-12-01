@@ -56,7 +56,6 @@ async function fixture(t) {
 test('配送方式默认「快递 + 自提」：不传 delivery 按快递收费，传 pickup 整单免运费', async t => {
   const { login, order, setSite } = await fixture(t);
   const alice = await login('alice');
-  assert.equal((await setSite({ 'shipping.chargeMode': 'weight' })).status, 200);
 
   const express = await order(alice, [{ id: 'WJ-0005', count: 2 }]); // 2kg，落在默认首重 2kg 内
   assert.equal(express.delivery, 'express');
@@ -75,7 +74,6 @@ test('配送方式默认「快递 + 自提」：不传 delivery 按快递收费�
 test('重量续重：默认首重 2kg 8 元、每多 1kg 加 2 元', async t => {
   const { login, order, setSite } = await fixture(t);
   const alice = await login('alice');
-  await setSite({ 'shipping.chargeMode': 'weight' });
 
   const three = await order(alice, [{ id: 'WJ-0005', count: 3 }]); // 3kg → 8 + 1×2
   assert.equal(three.fee, 10);
@@ -105,22 +103,6 @@ test('后台把配送方式设为「仅到店自提」时，所有订单都是�
   assert.equal(created.delivery, 'pickup');
   assert.equal(created.fee, 0);
   assert.equal(created.total, 19.9);
-});
-
-test('按公里计费：自提不需要公里数，快递仍必须给距离', async t => {
-  const { login, okData, req, setSite } = await fixture(t);
-  const alice = await login('alice');
-  await setSite({ 'shipping.chargeMode': 'distance', 'shipping.tiers': '3=8\n5=12' });
-
-  const noDistance = await req('/api/orders', { auth: alice, body: { items: [{ id: 'WJ-0005', count: 1 }], address: ADDRESS } });
-  assert.equal(noDistance.status, 400, '快递订单没有距离要拒绝');
-
-  const pickup = await okData('/api/orders', {
-    auth: alice, body: { items: [{ id: 'WJ-0005', count: 1 }], address: ADDRESS, delivery: 'pickup' }
-  });
-  assert.equal(pickup.delivery, 'pickup');
-  assert.equal(pickup.fee, 0, '自提不按公里收费');
-  assert.equal(pickup.feeMode, undefined);
 });
 
 test('免运费金额只对快递生效：达到门槛快递免运费，自提本来就免运费', async t => {
@@ -191,8 +173,8 @@ async function bootCheckout(siteValues) {
   page.settle = items => store.set('settle', { type: 'buyNow', items });
   return page;
 }
-const item = (id, price, count, weight) => ({ id, name: id, price, count, weight, ship: '', stock: 999 });
-const weightValues = extra => Object.assign({ 'shipping.chargeMode': 'weight' }, extra);
+const item = (id, price, count, weight) => ({ id, name: id, price, count, weight, stock: 999 });
+const weightValues = extra => Object.assign({}, extra);
 
 test('结算页默认快递：按重量收首重运费', async () => {
   const page = await bootCheckout(weightValues({ 'shipping.delivery': 'both' }));

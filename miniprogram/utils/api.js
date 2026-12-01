@@ -195,8 +195,6 @@ function createOrder(payload) {
   };
   // 配送方式：pickup=到店自提（服务端整单免运费），express=快递
   if (payload.delivery === 'pickup') body.delivery = 'pickup';
-  // 可选：手填配送公里数（按公里计费且收货地址没有经纬度时使用，服务端会复核范围 0–500）
-  if (payload.distanceKm > 0) body.distanceKm = payload.distanceKm;
   // 可选：使用哪张用户券（userCoupons.id），服务端校验归属/未使用/未过期/门槛
   if (payload.couponId) body.couponId = payload.couponId;
   return customerRequest('/api/orders', body, 'POST').then(withOrderImages);

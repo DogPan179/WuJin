@@ -152,35 +152,20 @@ const weightKg = n => {
   const v = Math.round(Number(n) * 1000) / 1000;
   return Number.isFinite(v) ? v : null;
 };
-// 运费配置：后台「运费设置」可改；缺省或非法时回落到 8 元默认运费、99 元包邮
+// 运费配置：后台「运费设置」可改；运费固定按重量（首重+续重）计算，缺省回落到 99 元免运费
 function shippingCfg(db) {
   const values = siteCfg.siteValues(db);
-  const fee = cents(values['shipping.defaultFee']);
   const freeLine = cents(values['shipping.freeThreshold']);
   const defWeight = weightKg(values['shipping.defaultWeight']);
-  const lng = Number(values['shipping.originLng']);
-  const lat = Number(values['shipping.originLat']);
-  const hasOrigin = !!values['shipping.originLng'] && !!values['shipping.originLat']
-    && Number.isFinite(lng) && Number.isFinite(lat)
-    && Math.abs(lng) <= 180 && Math.abs(lat) <= 90 && !(lng === 0 && lat === 0);
-  const modeRaw = values['shipping.chargeMode'];
   const deliveryRaw = values['shipping.delivery'];
   return {
-    fee: fee === null ? 800 : fee,
     freeLine: freeLine === null ? 9900 : freeLine,
-    mode: modeRaw === 'goods' ? 'goods' : modeRaw === 'distance' ? 'distance' : 'weight',
     // 自提订单不收运费；both 表示买家在结算页自选快递或自提
     delivery: deliveryRaw === 'express' || deliveryRaw === 'pickup' ? deliveryRaw : 'both',
-    origin: hasOrigin ? { lng, lat } : null,
     defWeight: defWeight === null ? 1 : defWeight,
     values
   };
 }
-// 单个商品的运费（分）：商品自定义 ship 优先，未设置（空串）时用站点默认运费
-const goodsShip = (db, g) => {
-  const own = g && g.ship !== '' && g.ship != null ? cents(g.ship) : null;
-  return own === null ? shippingCfg(db).fee : own;
-};
 // 单个商品的重量（kg）：商品自填优先，留空（或非法）时用「默认单件重量」
 const goodsWeight = (cfg, g) => {
   const own = g && g.weight !== '' && g.weight != null ? weightKg(g.weight) : null;
@@ -508,13 +493,11 @@ function goodsPhotos(g) {
   return out;
 }
 function projectGoods(g) {
-  const { id, name, cat, price, old, stock, sales, tags, desc, on, hot, em, bg, ship, weight } = g;
-  // ship 为空串表示「未单独设置，跟随站点默认运费」；数字表示该商品每件单独收费
-  const shipOut = ship === '' || ship == null ? '' : (cents(ship) === null ? '' : Number(ship));
+  const { id, name, cat, price, old, stock, sales, tags, desc, on, hot, em, bg, weight } = g;
   // weight 为空串表示「未单独设置，跟随默认单件重量」；数字表示该商品单件重量（kg）
   const weightOut = weight === '' || weight == null ? '' : (weightKg(weight) === null ? '' : weightKg(weight));
   const photos = goodsPhotos(g);
-  return { id, name, cat, price, old, stock, sales, tags, desc, image: photos[0] || '', imageList: photos, on, hot, em, bg, ship: shipOut, weight: weightOut };
+  return { id, name, cat, price, old, stock, sales, tags, desc, image: photos[0] || '', imageList: photos, on, hot, em, bg, weight: weightOut };
 }
 const publicCategories = db => db.cats.filter(c => c.on === true);
 function publicGoods(db) {
@@ -884,8 +867,7 @@ function createServer({ env = process.env, payment = wpay } = {}) {
         const delivery = pickup ? 'pickup' : 'express';
         const items = [];
         let subtotal = 0;
-        let shipFee = 0; // 按件计费：运费按「商品种类」累加，同一商品买多件只收一次该商品的运费
-        let totalWeightKg = 0; // 按重量计费：整单总重量（商品重量 × 数量）累加
+        let totalWeightKg = 0; // 整单总重量（商品重量 × 数量）累加，运费固定按重量计算
         for (const [id, count] of totals) {
           const g = active.find(x => x.id === id);
           if (!g) return bad(res, 400, '商品不存在或已下架');
@@ -894,35 +876,11 @@ function createServer({ env = process.env, payment = wpay } = {}) {
           if (price === null) return bad(res, 409, '商品价格配置无效');
           items.push({ id, name: g.name, price: price / 100, count, em: g.em, bg: g.bg, image: canonicalImage(g.image) });
           subtotal += price * count;
-          if (cfg.mode === 'goods') shipFee += goodsShip(current, g);
-          if (cfg.mode === 'weight') totalWeightKg += goodsWeight(cfg, g) * count;
+          totalWeightKg += goodsWeight(cfg, g) * count;
         }
-        // 按公里计费：用收货点与发货地的直线距离 × 里程系数，再套公里阶梯
-        let distanceKm = null;
-        let distanceSource = '';
-        if (cfg.mode === 'distance' && !pickup) {
-          const lat = Number(b.address && b.address.lat);
-          const lng = Number(b.address && b.address.lng);
-          const hasPoint = Number.isFinite(lat) && Number.isFinite(lng)
-            && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && !(lat === 0 && lng === 0);
-          if (cfg.origin && hasPoint) {
-            distanceKm = siteCfg.billableKm(siteCfg.haversineKm(cfg.origin.lat, cfg.origin.lng, lat, lng), cfg.values);
-            distanceSource = 'gps';
-          } else {
-            const manual = Number(b.distanceKm);
-            if (!Number.isFinite(manual) || manual <= 0 || manual > 500) {
-              return bad(res, 400, cfg.origin ? '请选择收货位置或填写 0–500 公里的配送距离' : '商家未设置发货地，请填写 0–500 公里的配送距离');
-            }
-            distanceKm = siteCfg.billableKm(manual, cfg.values);
-            distanceSource = 'manual';
-          }
-          shipFee = siteCfg.distanceFee(distanceKm, cfg.values);
-        }
-        // 按重量计费：整单总重量套「首重 + 续重」；商品未填重量时用默认单件重量
-        if (cfg.mode === 'weight') {
-          totalWeightKg = Math.round(totalWeightKg * 1000) / 1000;
-          shipFee = siteCfg.weightFee(totalWeightKg, cfg.values);
-        }
+        // 运费固定按重量：整单总重量套「首重 + 续重」；商品未填重量时用默认单件重量
+        totalWeightKg = Math.round(totalWeightKg * 1000) / 1000;
+        const shipFee = siteCfg.weightFee(totalWeightKg, cfg.values);
         // 自提不收运费；快递在商品合计达到免运费金额时整单免运费，0 表示不设免运费
         const fee = pickup ? 0 : (cfg.freeLine > 0 && subtotal >= cfg.freeLine ? 0 : shipFee);
         if (subtotal + fee > 100000000) return bad(res, 400, '订单金额超限');
@@ -959,14 +917,8 @@ function createServer({ env = process.env, payment = wpay } = {}) {
           items, fee: fee / 100, discount: discount / 100, total: payable / 100, address, remark: text(b.remark, 500),
           owner: customer.owner, mode: mode === 'mock' ? 'mock' : 'v3', delivery
         };
-        if (distanceKm !== null) {
-          order.feeMode = 'distance';
-          order.distanceKm = distanceKm;
-          order.distanceSource = distanceSource;
-        } else if (cfg.mode === 'weight') {
-          order.feeMode = 'weight';
-          order.totalWeightKg = totalWeightKg;
-        }
+        order.feeMode = 'weight';
+        order.totalWeightKg = totalWeightKg;
         if (couponId) {
           order.couponId = couponId;
           const uc = current.userCoupons.find(x => x.id === couponId);
@@ -1692,11 +1644,9 @@ function createServer({ env = process.env, payment = wpay } = {}) {
         const name = text(b.name, 200);
         const price = cents(b.price);
         const old = b.old === '' || b.old == null ? '' : cents(b.old);
-        // 运费留空 = 跟随站点默认运费；填写时按元校验，最多两位小数
-        const shipIn = b.ship === '' || b.ship == null ? '' : cents(b.ship);
         // 重量留空 = 跟随「默认单件重量」；填写时按 kg 校验，最多三位小数
         const weightIn = b.weight === '' || b.weight == null ? '' : weightKg(b.weight);
-        if (!name || !current.cats.some(c => c.key === b.cat) || price === null || old === null || shipIn === null || weightIn === null || (b.id && !safeKey(b.id))) return bad(res, 400, '商品字段无效');
+        if (!name || !current.cats.some(c => c.key === b.cat) || price === null || old === null || weightIn === null || (b.id && !safeKey(b.id))) return bad(res, 400, '商品字段无效');
         // 商品实物图：image 是主图，imageList 是全部图片（主图在前、去重、最多 12 张）
         const imageList = [];
         [canonicalImage(b.image)].concat(Array.isArray(b.imageList) ? b.imageList.slice(0, 12) : []).forEach(v => {
@@ -1706,7 +1656,7 @@ function createServer({ env = process.env, payment = wpay } = {}) {
         const norm = { name, cat: b.cat, price: price / 100, old: old === '' ? '' : old / 100, stock: nonnegativeInt(b.stock), sales: nonnegativeInt(b.sales),
           tags: Array.isArray(b.tags) ? b.tags.slice(0, 20).map(t => text(t, 32)).filter(Boolean) : [], desc: text(b.desc, 8000),
           image: imageList[0] || '', imageList, on: b.on !== false, hot: b.hot === true, em: text(b.em, 12) || '📦', bg: color(b.bg, '#F2F4F7'),
-          ship: shipIn === '' ? '' : shipIn / 100, weight: weightIn === '' ? '' : weightIn };
+          weight: weightIn === '' ? '' : weightIn };
         let g = current.goods.find(x => x.id === b.id);
         if (!g) {
           let id = b.id;

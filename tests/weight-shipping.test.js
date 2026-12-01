@@ -64,7 +64,6 @@ async function fixture(t, dbSeed) {
 }
 
 const WEIGHT = {
-  'shipping.chargeMode': 'weight',
   'shipping.defaultWeight': '1', 'shipping.weightBase': '1', 'shipping.weightBaseFee': '10',
   'shipping.weightStep': '1', 'shipping.weightStepFee': '5'
 };
@@ -130,19 +129,6 @@ test('重量计费：满额包邮仍然整单免运费，门槛 0 表示不包�
   assert.equal(paid.total, 154.4);
 });
 
-test('重量计费：切回按件计费后重量不再影响金额', async t => {
-  const { login, order, saveGoods, setSite } = await fixture(t);
-  const alice = await login('alice');
-  await saveGoods('WJ-0005', { weight: 3, ship: 2.5 });
-  assert.equal((await setSite({ 'shipping.chargeMode': 'goods' })).status, 200);
-  const byGoods = await order(alice, [{ id: 'WJ-0005', count: 4 }]);
-  assert.equal(byGoods.fee, 2.5, '按件计费时同一商品多件只收一次');
-  assert.equal(byGoods.feeMode, undefined);
-  assert.equal((await setSite(WEIGHT)).status, 200);
-  const byWeight = await order(alice, [{ id: 'WJ-0005', count: 4 }]); // 12kg
-  assert.equal(byWeight.fee, 65);
-});
-
 test('重量配置校验：商品重量与站点重量参数都必须是合法的 kg 数', async t => {
   const { req, saveGoods, setSite } = await fixture(t);
   assert.equal((await setSite({ 'shipping.weightBase': 'abc' })).status, 400);
@@ -194,21 +180,15 @@ test('小程序端重量计费与服务端 weightFee 完全一致', () => {
   assert.equal(shipping.weightFeeCents(0.8, { weightBase: 1, weightBaseFee: 10, weightStep: 1, weightStepFee: 5, maxFee: 0 }), 1000);
   assert.equal(shipping.weightFeeCents(1.01, { weightBase: 1, weightBaseFee: 10, weightStep: 1, weightStepFee: 5, maxFee: 0 }), 1500, '超出 0.01kg 也按一个续重单位');
 });
-test('默认计费方式为按重量：站点没有 chargeMode 时按整单总重收费', async t => {
-  const { login, order, setSite } = await fixture(t);
+test('默认按重量计费：不做任何设置时首重 2kg 8 元、每续重 1kg 2 元', async t => {
+  const { login, order } = await fixture(t);
   const alice = await login('alice');
-  // 没有写 chargeMode：默认就是 weight，首重 2kg 8 元、每续重 1kg 2 元
   const two = await order(alice, [{ id: 'WJ-0005', count: 2 }]); // 2kg，首重内
-  assert.equal(two.feeMode, 'weight');
+  assert.equal(two.feeMode, 'weight', '订单固定按重量计费');
   assert.equal(two.fee, 8);
   assert.equal(two.total, 47.8);
+  assert.equal(two.totalWeightKg, 2);
   const three = await order(alice, [{ id: 'WJ-0005', count: 3 }]); // 3kg → 8 + 1×2
   assert.equal(three.fee, 10, '2kg 首重 8 元，超出 1kg 加 2 元');
   assert.equal(three.totalWeightKg, 3);
-
-  // 后台显式切回按件计费后，仍按商品运费收取
-  assert.equal((await setSite({ 'shipping.chargeMode': 'goods' })).status, 200);
-  const byGoods = await order(alice, [{ id: 'WJ-0005', count: 2 }]);
-  assert.equal(byGoods.fee, 8);
-  assert.equal(byGoods.feeMode, undefined, '按件计费不带 feeMode');
 });

@@ -6,12 +6,11 @@ const shipping = require('../miniprogram/utils/shipping');
 
 // 用 Node 驱动结算页的「按重量计费」与数量增减：总重展示、首重续重预估、改数量后重算、写回数据源
 const WEIGHT_VALUES = {
-  'shipping.chargeMode': 'weight',
   'shipping.defaultWeight': '1',
   'shipping.weightBase': '1', 'shipping.weightBaseFee': '10',
   'shipping.weightStep': '1', 'shipping.weightStepFee': '5',
   'shipping.maxFee': '0',
-  'shipping.defaultFee': '8', 'shipping.freeThreshold': '99'
+  'shipping.freeThreshold': '99'
 };
 
 async function bootCheckout(siteValues, opts = {}) {
@@ -54,15 +53,13 @@ async function bootCheckout(siteValues, opts = {}) {
   return page;
 }
 
-const item = (id, price, count, weight) => ({ id, name: id, price, count, weight, ship: '', stock: 999 });
+const item = (id, price, count, weight) => ({ id, name: id, price, count, weight, stock: 999 });
 const tap = (idx, step) => ({ currentTarget: { dataset: { idx, step } } });
 
 test('按重量计费：整单套首重 + 续重，展示总重量', async () => {
   const page = await bootCheckout(WEIGHT_VALUES);
   page.settle([item('WJ-0005', 19.9, 1, '')]);
   page.resolveItems();
-  assert.equal(page.isWeightMode(), true);
-  assert.equal(page.data.items[0].shipCents, 0, '按重量计费时不再累加商品运费');
   assert.equal(page.data.weightText, '1');
   assert.equal(page.data.fee, 10, '1kg 落在首重内');
   assert.equal(page.data.total, '29.90');

@@ -5,7 +5,9 @@ const path = require('node:path');
 const { test } = require('node:test');
 const { createServer } = require('../server/index');
 const { SEED_CATS, SEED_GOODS } = require('../server/seed');
+const siteCfg = require('../server/site');
 
+// 运费只有一种口径：按重量（首重 + 续重）整单收一次，另加免运费金额与自提免运费
 const ENV = {
   WX_APPID: 'wx-fixture', WX_APP_SECRET: 'fixture-not-a-real-secret',
   SESSION_SECRET: 'test-only-012345678901234567890123456789',
@@ -57,108 +59,129 @@ async function fixture(t, dbSeed) {
     } });
   };
   const setSite = (values, auth = BASIC) => req('/admin/api/site', { auth, body: { values } });
-  const order = async (auth, items) => okData('/api/orders', { auth, body: { items, address: ADDRESS } });
+  const order = (auth, items, extra) => okData('/api/orders', { auth, body: { items, address: ADDRESS, ...extra } });
   return { req, okData, login, saveGoods, setSite, order };
 }
 
-test('默认运费：未单独设置运费的订单仍是满 99 包邮、否则 8 元', async t => {
-  const { login, order, setSite } = await fixture(t);
+test('默认运费：未做任何设置时按重量，首重 2kg 8 元、每续重 1kg 2 元', async t => {
+  const { login, order } = await fixture(t);
   const alice = await login('alice');
-  // 站点默认计费方式已改为按重量，这里显式切回按件计费验证商品级运费
-  assert.equal((await setSite({ 'shipping.chargeMode': 'goods' })).status, 200);
-  const small = await order(alice, [{ id: 'WJ-0005', count: 2 }]); // 19.9 × 2 = 39.8
+
+  const small = await order(alice, [{ id: 'WJ-0005', count: 2 }]); // 默认单件 1kg → 2kg，落在首重内
   assert.equal(small.fee, 8);
   assert.equal(small.total, 47.8);
-  const big = await order(alice, [{ id: 'WJ-0005', count: 6 }]); // 119.4 ≥ 99
-  assert.equal(big.fee, 0);
-  assert.equal(big.total, 119.4);
+  assert.equal(small.feeMode, 'weight');
+  assert.equal(small.totalWeightKg, 2);
+
+  const bigger = await order(alice, [{ id: 'WJ-0005', count: 3 }]); // 3kg → 8 + 1×2
+  assert.equal(bigger.fee, 10);
+  assert.equal(bigger.total, 69.7);
+
+  const over = await order(alice, [{ id: 'WJ-0005', count: 6 }]); // 119.4 元 ≥ 99 → 整单免运费
+  assert.equal(over.fee, 0);
+  assert.equal(over.total, 119.4);
 });
 
-test('后台给单个商品设运费：按商品收费、多件只收一次、多商品累加', async t => {
-  const { login, order, saveGoods, okData, setSite } = await fixture(t);
+test('运费按整单总重收取：多商品重量累加、只看总重不看件数', async t => {
+  const { login, order, saveGoods } = await fixture(t);
   const alice = await login('alice');
-  assert.equal((await setSite({ 'shipping.chargeMode': 'goods' })).status, 200);
+  await saveGoods('WJ-0005', { weight: 1.5 });
+  await saveGoods('WJ-0007', { weight: 0.4 });
 
-  const saved = await saveGoods('WJ-0005', { ship: 2.5 });
-  assert.equal(saved.ship, 2.5, '保存后返回该商品运费');
-  assert.equal((await okData('/api/goods/WJ-0005')).ship, 2.5, '商品投影带出运费');
+  const single = await order(alice, [{ id: 'WJ-0005', count: 1 }]); // 1.5kg，首重内
+  assert.equal(single.fee, 8);
+  assert.equal(single.totalWeightKg, 1.5);
 
-  const single = await order(alice, [{ id: 'WJ-0005', count: 1 }]);
-  assert.equal(single.fee, 2.5);
-  assert.equal(single.total, 22.4);
-
-  const multi = await order(alice, [{ id: 'WJ-0005', count: 3 }]);
-  assert.equal(multi.fee, 2.5, '同一商品多件只收一次该商品运费');
-  assert.equal(multi.total, 62.2);
-
-  // 两种商品：WJ-0005 运费 2.5，WJ-0007 未设置 → 跟随默认 8
-  const two = await order(alice, [{ id: 'WJ-0005', count: 1 }, { id: 'WJ-0007', count: 1 }]);
-  assert.equal(two.fee, 10.5);
-  assert.equal(two.total, 46.2);
+  // 1.5 + 0.4 × 4 = 3.1kg → 8 + ceil(1.1) × 2
+  const mixed = await order(alice, [{ id: 'WJ-0005', count: 1 }, { id: 'WJ-0007', count: 4 }]);
+  assert.equal(mixed.fee, 12);
+  assert.equal(mixed.totalWeightKg, 3.1);
+  assert.equal(mixed.total, 95.1);
 });
 
-test('商品运费可以设为 0（该商品免运费），留空则跟随默认', async t => {
-  const { login, order, saveGoods, setSite } = await fixture(t);
+test('后台可改首重与续重：首重 1kg 10 元、每续重 0.5kg 3 元', async t => {
+  const { login, order, setSite } = await fixture(t);
   const alice = await login('alice');
-  assert.equal((await setSite({ 'shipping.chargeMode': 'goods' })).status, 200);
-  await saveGoods('WJ-0005', { ship: 0 });
-  const free = await order(alice, [{ id: 'WJ-0005', count: 2 }]);
-  assert.equal(free.fee, 0, '运费 0 的商品不收运费');
-  assert.equal(free.total, 39.8);
+  assert.equal((await setSite({
+    'shipping.weightBase': '1', 'shipping.weightBaseFee': '10',
+    'shipping.weightStep': '0.5', 'shipping.weightStepFee': '3'
+  })).status, 200);
 
-  const cleared = await saveGoods('WJ-0005', { ship: '' });
-  assert.equal(cleared.ship, '', '留空表示跟随默认');
-  const follow = await order(alice, [{ id: 'WJ-0005', count: 2 }]);
-  assert.equal(follow.fee, 8);
+  const one = await order(alice, [{ id: 'WJ-0005', count: 1 }]); // 1kg，首重内
+  assert.equal(one.fee, 10);
+  const two = await order(alice, [{ id: 'WJ-0005', count: 2 }]); // 2kg → 10 + 2 个续重单位
+  assert.equal(two.fee, 16);
+  const three = await order(alice, [{ id: 'WJ-0005', count: 3 }]); // 3kg → 10 + 4 个续重单位
+  assert.equal(three.fee, 22);
 });
 
-test('站点默认运费与包邮门槛可改：默认运费改为 12 元、门槛改为 0 表示不包邮', async t => {
-  const { login, order, saveGoods, setSite } = await fixture(t);
+test('运费封顶：设了上限就按上限收，填 0 表示不封顶', async t => {
+  const { login, order, setSite } = await fixture(t);
   const alice = await login('alice');
+  assert.equal((await setSite({ 'shipping.maxFee': '30', 'shipping.freeThreshold': '0' })).status, 200);
 
-  assert.equal((await setSite({ 'shipping.chargeMode': 'goods' })).status, 200);
-  assert.equal((await setSite({ 'shipping.defaultFee': '12' })).status, 200);
-  const raised = await order(alice, [{ id: 'WJ-0007', count: 1 }]); // 15.8
-  assert.equal(raised.fee, 12);
-  assert.equal(raised.total, 27.8);
+  const light = await order(alice, [{ id: 'WJ-0005', count: 3 }]); // 3kg → 10 元，未到封顶
+  assert.equal(light.fee, 10);
+
+  const heavy = await order(alice, [{ id: 'WJ-0005', count: 90 }]); // 90kg → 远超上限
+  assert.equal(heavy.fee, 30, '超过封顶后只收封顶金额');
+
+  assert.equal((await setSite({ 'shipping.maxFee': '0' })).status, 200);
+  const uncapped = await order(alice, [{ id: 'WJ-0005', count: 90 }]); // 90kg → 8 + 88×2
+  assert.ok(uncapped.fee > 30, '填 0 表示不封顶');
+});
+
+test('免运费金额可改：门槛 0 表示快递也不包邮，调高后未达门槛照常收运费', async t => {
+  const { login, order, setSite } = await fixture(t);
+  const alice = await login('alice');
 
   assert.equal((await setSite({ 'shipping.freeThreshold': '0' })).status, 200);
-  await saveGoods('WJ-0005', { ship: 2.5 });
-  const noFree = await order(alice, [{ id: 'WJ-0005', count: 6 }]); // 119.4
-  assert.equal(noFree.fee, 2.5, '门槛为 0 时不再整单包邮');
-  assert.equal(noFree.total, 121.9);
+  const noFree = await order(alice, [{ id: 'WJ-0005', count: 6 }]); // 119.4 元
+  assert.equal(noFree.fee, 16, '门槛为 0 时按重量照常收费（6kg → 8 + 4×2）');
+  assert.equal(noFree.total, 135.4);
 
   assert.equal((await setSite({ 'shipping.freeThreshold': '999' })).status, 200);
   const highLine = await order(alice, [{ id: 'WJ-0005', count: 6 }]);
-  assert.equal(highLine.fee, 2.5, '未达新的包邮门槛照常收运费');
+  assert.equal(highLine.fee, 16, '未达新的免运费金额照常收运费');
 });
 
-test('运费配置校验：站点值与商品运费都必须是合法的元金额', async t => {
-  const { req, saveGoods, setSite } = await fixture(t);
-  assert.equal((await setSite({ 'shipping.defaultFee': '-1' })).status, 400);
-  assert.equal((await setSite({ 'shipping.defaultFee': 'abc' })).status, 400);
+test('运费配置校验：站点重量参数必须是合法的 kg / 元金额，已下线的计费方式字段被拒绝', async t => {
+  const { req, setSite } = await fixture(t);
+  assert.equal((await setSite({ 'shipping.weightBase': '-1' })).status, 400);
+  assert.equal((await setSite({ 'shipping.weightStepFee': 'abc' })).status, 400);
   assert.equal((await setSite({ 'shipping.freeThreshold': '9.999' })).status, 400);
-  assert.equal((await setSite({ 'shipping.defaultFee': '0' })).status, 200, '0 是合法值');
+  assert.equal((await setSite({ 'shipping.maxFee': '0' })).status, 200, '0 是合法值');
+  assert.equal((await setSite({ 'shipping.weightBase': '0' })).status, 200, '0 是合法值（函数内按 1kg 兜底）');
+  // 按件 / 按公里计费的字段已整体下线
+  for (const key of ['shipping.chargeMode', 'shipping.defaultFee', 'shipping.tiers', 'shipping.originLng', 'shipping.extraPerKm', 'shipping.distanceFactor']) {
+    assert.equal((await setSite({ [key]: '1' })).status, 400, key + ' 应已下线');
+  }
   assert.equal((await req('/admin/api/goods', { auth: BASIC, body: {
-    name: 'x', cat: 'fasteners', price: 1, stock: 1, ship: 'abc' } })).status, 400);
-  assert.equal((await req('/admin/api/goods', { auth: BASIC, body: {
-    name: 'x', cat: 'fasteners', price: 1, stock: 1, ship: -1 } })).status, 400);
-  const saved = await saveGoods('WJ-0006', { ship: 1.5 });
-  assert.equal(saved.ship, 1.5);
+    name: 'x', cat: 'fasteners', price: 1, stock: 1, weight: 'abc' } })).status, 400);
 });
 
-test('老库商品没有运费字段时照常下单，按站点默认运费收取', async t => {
+test('老库商品没有重量字段时照常下单，按默认单件重量计算', async t => {
   const legacyGoods = SEED_GOODS.filter(g => g.id === 'WJ-0005').map(g => {
     const copy = { ...g };
-    delete copy.ship;
+    delete copy.weight;
     return copy;
   });
-  const { login, order, okData, setSite } = await fixture(t, { cats: SEED_CATS, goods: legacyGoods, orders: [], site: {}, seq: 9000 });
+  const { login, order, okData } = await fixture(t, { cats: SEED_CATS, goods: legacyGoods, orders: [], site: {}, seq: 9000 });
   const alice = await login('alice');
-  assert.equal((await setSite({ 'shipping.chargeMode': 'goods' })).status, 200);
   const legacy = await okData('/api/goods/WJ-0005');
-  assert.equal(legacy.ship, '', '老数据对外表现为「跟随默认」');
-  const created = await order(alice, [{ id: 'WJ-0005', count: 2 }]);
-  assert.equal(created.fee, 8);
-  assert.equal(created.total, 47.8);
+  assert.equal(legacy.weight, '', '老数据对外表现为「跟随默认单件重量」');
+  const created = await order(alice, [{ id: 'WJ-0005', count: 3 }]);
+  assert.equal(created.fee, 10, '3 × 默认 1kg → 8 + 2');
+  assert.equal(created.total, 69.7);
+});
+
+test('站点配置不再对外暴露按件 / 按公里参数，只留按重量相关项', () => {
+  const keys = Object.keys(siteCfg.SITE_DEFAULTS).filter(k => k.startsWith('shipping.')).sort();
+  assert.deepEqual(keys, [
+    'shipping.defaultWeight', 'shipping.delivery', 'shipping.freeThreshold', 'shipping.maxFee',
+    'shipping.weightBase', 'shipping.weightBaseFee', 'shipping.weightStep', 'shipping.weightStepFee'
+  ]);
+  assert.equal(typeof siteCfg.parseTiers, 'undefined');
+  assert.equal(typeof siteCfg.distanceFee, 'undefined');
+  assert.equal(typeof siteCfg.haversineKm, 'undefined');
 });

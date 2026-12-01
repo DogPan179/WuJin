@@ -118,7 +118,7 @@ Page({
     return lng.toFixed(4) + ', ' + lat.toFixed(4);
   },
 
-  // 地图选点：记下收货点经纬度，结算时用来算配送距离（也可顺手回填详细地址）
+  // 地图选点：记下收货点经纬度并回显在地址里，便于确认配送位置（也可顺手回填详细地址）
   pickLocation() {
     if (!privacy.agreed()) {
       this.setData({ showPrivacy: true });

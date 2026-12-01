@@ -1,6 +1,6 @@
 // 隐私合规：用户授权状态（本地存储）+ 微信官方隐私接口的兜底处理。
 // 版本号变化（协议内容更新）后需要用户重新同意。
-const VERSION = '2026-11-30';
+const VERSION = '2026-12-02';
 const KEY = 'privacyConsentVersion';
 
 let pendingResolve = null;

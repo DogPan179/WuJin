@@ -170,7 +170,6 @@ Page({
     return {
       id: g.id, name: g.name, price: g.price, count, checked: true,
       em: g.em, bg: g.bg, image: g.image || '', stock: g.stock,
-      ship: g.ship === '' || g.ship == null ? '' : Number(g.ship),
       weight: g.weight === '' || g.weight == null ? '' : Number(g.weight)
     };
   },

@@ -26,10 +26,9 @@ Page({
         if (!g) { changed = true; return; }
         const price = Number(g.price);
         const stock = Number(g.stock) || 0;
-        const ship = g.ship === '' || g.ship == null ? '' : Number(g.ship);
-        if (it.price !== price || it.stock !== stock || it.name !== g.name || it.ship !== ship) {
+        if (it.price !== price || it.stock !== stock || it.name !== g.name) {
           next.push(Object.assign({}, it, {
-            name: g.name, price, stock, em: g.em, bg: g.bg, image: g.image || '', ship,
+            name: g.name, price, stock, em: g.em, bg: g.bg, image: g.image || '',
             count: Math.max(1, Math.min(it.count, Math.max(stock, 1)))
           }));
           changed = true;

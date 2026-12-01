@@ -92,7 +92,7 @@
           <button class="btn pri" id="btnNewGoods">＋ 新建商品</button>
         </div>
         <table class="tbl">
-          <thead><tr><th style="width:34px"><input type="checkbox" id="gCheckAll"></th><th>商品</th><th>分类</th><th>售价</th><th>运费</th><th>重量</th><th>库存</th><th>销量</th><th>状态</th><th style="width:150px">操作</th></tr></thead>
+          <thead><tr><th style="width:34px"><input type="checkbox" id="gCheckAll"></th><th>商品</th><th>分类</th><th>售价</th><th>重量</th><th>库存</th><th>销量</th><th>状态</th><th style="width:150px">操作</th></tr></thead>
           <tbody id="goodsBody"></tbody>
         </table>
         <div class="pager" id="goodsPager">—</div>
@@ -111,7 +111,6 @@
           <div class="fld"><label>划线价（元）</label><input class="inp" id="fOld" type="number" step="0.01" placeholder="选填"></div>
           <div class="fld"><label>库存 <b>*</b></label><input class="inp" id="fStock" type="number" placeholder="0"></div>
           <div class="fld"><label>销量（可预置）</label><input class="inp" id="fSales" type="number" value="0"></div>
-          <div class="fld"><label>运费（元/件商品）</label><input class="inp" id="fShip" type="number" step="0.01" min="0" placeholder="留空跟随默认运费"></div>
           <div class="fld"><label>单件重量（kg）</label><input class="inp" id="fWeight" type="number" step="0.001" min="0" placeholder="留空跟随默认重量"></div>
           <div class="fld full"><label>商品标签（逗号分隔，用于列表角标）</label><input class="inp" id="fTags" placeholder="自营,包邮,48h发货"></div>
         </div>
@@ -141,7 +140,7 @@
           <div><div class="k">首页推荐</div><div class="d">展示在小程序首页「热销推荐」楼层</div></div>
           <div class="r"><span class="state-on" id="fRecText">已开启</span><span class="sw on" id="fSwRec"></span></div>
         </div>
-        <div class="hint" id="fShipHint">运费留空时跟随「文案与图片 → 运费设置」的默认运费；同一商品买多件只收一次运费。按重量计费时改用「单件重量 × 数量」累加整单总重量，重量留空则跟随「默认单件重量」。商品合计达到包邮门槛则整单免运费。</div>
+        <div class="hint" id="fShipHint">运费统一按重量计算：整单「单件重量 × 数量」累加成总重量，再按「文案与图片 → 运费设置」的首重 / 续重收费；重量留空则跟随「默认单件重量」。商品合计达到免运费金额则整单免运费。</div>
       </div>
 
       <div class="acts">

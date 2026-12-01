@@ -33,16 +33,6 @@
 .co-cell .v.ph { color: #C4C9D1; }
 .rmk { margin-left: auto; flex: 1; text-align: right; font-size: 26rpx; }
 
-/* 按公里计费：距离行 */
-.co-km { align-items: flex-start; }
-.co-km .km-box { margin-left: auto; text-align: right; max-width: 62%; }
-.co-km .km { font-size: 27rpx; font-weight: 600; color: #1A1D21; }
-.co-km .km-tag { display: block; font-size: 20rpx; color: #9AA1AC; margin-top: 6rpx; }
-.co-km .km-ph { font-size: 24rpx; color: #C4C9D1; }
-.co-km .km-act { display: flex; align-items: center; justify-content: flex-end; gap: 16rpx; margin-top: 10rpx; }
-.co-km .km-btn { font-size: 23rpx; color: #2F6FED; border: 2rpx solid #D6E2FB; border-radius: 999rpx; padding: 6rpx 20rpx; }
-.co-km .km-inp { width: 170rpx; text-align: right; font-size: 24rpx; border-bottom: 2rpx solid #EDEFF2; padding-bottom: 4rpx; }
-
 .pay-way { background: #fff; margin: 20rpx 32rpx 0; border-radius: 24rpx; padding: 8rpx 30rpx; }
 .pay-i { display: flex; align-items: center; gap: 20rpx; font-size: 28rpx; padding: 24rpx 0 8rpx; }
 .pay-i .wx { width: 56rpx; height: 56rpx; border-radius: 16rpx; background: #09BB07; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 32rpx; }

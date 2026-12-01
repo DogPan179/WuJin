@@ -56,6 +56,8 @@
 
 > 要真正按重量收运费，还需在后台「文案与图片 → 运费设置」把计费方式切到「按重量」，并给商品填单件重量（kg，留空=1kg）。金额口径由 `tests/weight-shipping.test.js` 等 111 项本地测试覆盖。
 
+> 后续变更（2026-12-02）：运费已收敛为**只有按重量**——后台去掉「计费方式」选择器与全部按件 / 按公里配置（`chargeMode`、`tiers`、`originLng`/`originLat`、`extraPerKm`、`distanceFactor`、`defaultFee`），商品也不再有个体运费字段 `goods.ship`；`shipping.*` 只剩 8 个键（见 `docs/impl-contract.md`）。按重量计费本身不变，已保存的旧配置键在启动时被自动忽略，无需迁移 `db.json`。
+
 ### 小程序（本次只编译，未上传新版本）
 
 `cli.bat preview` 编译成功，包体 TOTAL 231.3 KB（236878 B）；`cli.bat open` 已打开项目窗口，并用 `miniprogram-automator` 连 `ws://[::1]:9420` 在模拟器实测结算页：数量 −/＋ 步进器正常（`WJ-0009` 12.50 元/件，＋1 件 → 小计 37.50、运费 8、合计 45.50；连点两次 − 回到 1 件 → 小计 12.50、合计 20.50），`settle` 存储同步写回。**尚未 `cli.bat upload`**，需上传后在公众平台提审；提审前 `miniprogram/utils/legal.js` 的 `META.operator`/`contactEmail` 占位符仍必须替换。
