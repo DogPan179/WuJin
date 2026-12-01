@@ -1,4 +1,4 @@
-# 线上部署记录（2026-12-01 更新）
+# 线上部署记录（2026-12-02 更新）
 
 ## 目标环境
 
@@ -26,6 +26,49 @@
    只替换应用文件，**不动** `/etc/wujin/wujin.env` 与 `/var/lib/wujin`。
 4. `sudo systemctl restart wujin.service`，随后验证 `NRestarts=0`、`journalctl` 无异常。
 5. 冒烟：`/api/ping` 必须仍是 `{"mode":"real","mock":false}`；`/admin/` 未认证 401、认证后 200。
+
+## 2026-12-02 发布（商品多规格型号 + 运费统一按重量）
+
+发布包时间戳 `20261202-0630`，来源 = 本地 `main` 的 `HEAD`（`5b9741c`，`git archive` 导出，**非**工作区文件），覆盖 8 个文件（`server/{index.js,auth.js,seed.js,site.js,wechatpay.js}`、`admin/{index.html,assets/admin.js,assets/admin.css}`）。
+
+发布前线上是 `20261201-0945` 的版本，本次一并带上三个提交：`b44e1ff`（运费统一按重量，后台运费设置收敛为 8 个键）、`efc477f`（商品详情页重量行显示数量合计）、`5b9741c`（商品多规格型号）。
+
+| 项 | 内容 |
+| --- | --- |
+| 安装后 sha256 | `server/index.js` = `261caa71ed3fe47b12f2b02e78a02d27230345a1586dffcfb0ff965668100023`（102843 B） |
+| | `server/site.js` = `0fbeb8a1fa8215a2b7e626ed002aba1f485a0bf91f8fff80d441f9869c370495`（18556 B） |
+| | `admin/index.html` = `2f985e2289781bceddf5291030596141fc950bf20f23a1d503678f572a8d59b2`（26220 B） |
+| | `admin/assets/admin.js` = `cf12725ff102ee6f043f16ca56ec4cc0f95c88d53212121bff7fa1d2693a405b`（118756 B） |
+| | `admin/assets/admin.css` = `39bc29c45bcdb96be9ac3304cfa1dfbe721ed67198c96fdd53ec6af8aa5e074e`（19074 B） |
+| | `server/auth.js` = `27cc4e42…`、`server/seed.js` = `480241c9…`、`server/wechatpay.js` = `43508f82…`（与上一版一致） |
+| 备份 | `/var/backups/wujin/state-20261202-0630.tar.gz`（12061 B）、`app-20261202-0630.tar.gz`（87229 B）、`wujin.env-20261202-0630`（783 B） |
+| 重启 | `systemctl restart wujin` → `active`，`NRestarts=0`，`ActiveEnterTimestamp=Wed 2026-12-02 06:24:59 CST`，日志仅 `[WuJin Mall] Listening on 127.0.0.1:3000` |
+
+冒烟结果：内网与公网 `/api/ping` 均 `{"ok":true,"data":{"mode":"real","mock":false}}`；`/api/site`、`/api/goods` 200；`/admin/`、`/api/my/profile` 未认证 401。安装后 8 个文件 sha256 与 git `HEAD` blob 逐字节一致（无 CRLF 差异）。
+
+数据未改动：`/var/lib/wujin/db.json` 56313 B、mtime `2026-12-01 14:53:05`；分类 8、商品 10、订单 65、地址 1、收藏 10、评价 0、优惠券 0、退款流程 0、会员 1。
+
+功能核对：
+
+- `/api/site` 的 `shipping.*` 只剩 8 个键：`defaultWeight=1`、`delivery=both`、`freeThreshold=500`、`maxFee=0`、`weightBase=2`、`weightBaseFee=8`、`weightStep=1`、`weightStepFee=2`（`chargeMode`、`tiers`、`originLng`/`originLat`、`extraPerKm`、`distanceFactor`、`defaultFee` 已下线，库里的旧值启动时被忽略，无需迁移）。
+- 公开 `/api/goods` 9 条商品**全部带 `specs` 字段**（当前都是 `[]`，即还没配型号的单规格商品）；后台 `/admin/api/goods` 10 条同样带 `specs`。
+- `/opt/wujin/app/admin/index.html` 含「规格型号」卡片与 `specBody`/`btnAddSpec`；`admin/assets/admin.js` 含 `renderSpecs`/`specPayload`/`addSpec`/`specName`；`server/index.js` 含 `specList`/`specWeight`/「请选择商品型号」。**后台旧页面需要强制刷新（Ctrl+F5）**才会加载新的 `admin.js`。
+
+端到端演练（用 `/var/lib/wujin/db.json` 的本地副本 + 假支付桩、随机端口，**没有触碰生产数据，也没有在生产进程上造测试数据**；演练商品随后已删除）：
+
+| 步骤 | 结果 |
+| --- | --- |
+| 后台保存带 3 个型号的商品（650×3 / 980×2 / 1160×0，重量 12 / 18 / 空） | 200，`price=650`（型号最低价）、`stock=5`（型号合计）、型号 id 自增 `S1,S2,S3` |
+| `GET /api/goods/<id>`（匿名） | 200，`specs` 3 条，第三个 `weight` 为空串（表示跟随商品 10kg） |
+| 下单 `S2`×1 | 200，行价 980、`specName` 正确、`totalWeightKg=18`、`feeMode=weight`、`fee=0`（小计超过 `freeThreshold=500` 整单包邮） |
+| 同商品 `S1`+`S2` 各 1 件 | 200，拆成两行 650 / 980，`totalWeightKg=30` |
+| 下单缺货型号 `S3` | 400 `库存不足：<商品名> <型号名>` |
+| 有型号但不带 `specId` 下单 | 400 `请选择商品型号：<商品名>` |
+| 无型号的老商品下单 | 200，价格与重量按原口径，行为不变 |
+
+> 顺序提示：`b44e1ff` 与 `5b9741c` 已一并上线——后台「运费设置」只剩重量相关的 8 个键，从现在起所有订单**按重量计运费，不再按件**；商品可以开始配型号，没配型号的商品行为完全不变。
+
+回滚：`tar -xzf /var/backups/wujin/app-20261202-0630.tar.gz -C /opt/wujin/app && systemctl restart wujin`。服务器上 `/tmp/wujin-release-20261202-0630` 与临时演练目录已清理。
 
 ## 2026-12-01 发布（按重量计费 + 结算页商品数量增减）
 
