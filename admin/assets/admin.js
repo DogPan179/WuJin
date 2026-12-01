@@ -23,6 +23,8 @@ const saleStateOf = r => (r && r.state ? r.state : '');
 const OPEN_STATES = ['applied', 'returning', 'received', 'processing', 'abnormal'];
 const $ = id => document.getElementById(id);
 const money = n => Number(n || 0).toFixed(2);
+// 重量（kg）：去掉多余的 0，如 1 → 1kg、1.50 → 1.5kg
+const weightText = n => String(Math.round(Number(n || 0) * 1000) / 1000) + 'kg';
 const fmtDay = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -490,6 +492,7 @@ function renderGoods() {
     '<td>' + esc(catName(g.cat)) + '</td>' +
     '<td><b>¥' + money(g.price) + '</b></td>' +
     '<td>' + (g.ship === '' || g.ship == null ? '<span class="id">默认</span>' : '¥' + money(g.ship)) + '</td>' +
+    '<td>' + (g.weight === '' || g.weight == null ? '<span class="id">默认</span>' : weightText(g.weight)) + '</td>' +
     '<td' + (g.stock < 10 ? ' style="color:#E5484D;font-weight:700"' : '') + '>' + g.stock + '</td>' +
     '<td>' + (g.sales || 0) + '</td>' +
     '<td><span class="sw' + (g.on !== false ? ' on' : '') + '" data-id="' + esc(g.id) + '" onclick="Admin.toggleGoods(this)"></span></td>' +
@@ -497,7 +500,7 @@ function renderGoods() {
     '<button class="lnk" onclick="Admin.detailGoods(\'' + esc(g.id) + '\')">详情</button>' +
     '<button class="lnk r" onclick="Admin.removeGoods(\'' + esc(g.id) + '\')">删除</button></td>' +
     '</tr>').join('')
-    : '<tr><td colspan="9" class="empty-row">没有匹配的商品</td></tr>';
+    : '<tr><td colspan="10" class="empty-row">没有匹配的商品</td></tr>';
 
   $('goodsPager').textContent = '共 ' + total + ' 条 · 第 ' + S.gPage + '/' + pages + ' 页';
 }
@@ -507,7 +510,7 @@ function resetForm() {
   S.images = [];
   $('formTitle').textContent = '基本信息';
   $('newMenuText').textContent = '新建商品';
-  ['fName', 'fSku', 'fPrice', 'fOld', 'fShip', 'fTags', 'fDesc'].forEach(id => $(id).value = '');
+  ['fName', 'fSku', 'fPrice', 'fOld', 'fShip', 'fWeight', 'fTags', 'fDesc'].forEach(id => $(id).value = '');
   $('fStock').value = ''; $('fSales').value = '0';
   $('fSwOn').classList.add('on'); $('fOnText').textContent = '已开启';
   $('fSwRec').classList.add('on'); $('fRecText').textContent = '已开启';
@@ -528,6 +531,7 @@ function editGoods(id) {
   $('fStock').value = g.stock;
   $('fSales').value = g.sales || 0;
   $('fShip').value = g.ship === '' || g.ship == null ? '' : g.ship;
+  $('fWeight').value = g.weight === '' || g.weight == null ? '' : g.weight;
   $('fTags').value = (g.tags || []).join(',');
   $('fDesc').value = g.desc || '';
   $('fSwOn').classList.toggle('on', g.on !== false);
@@ -543,6 +547,7 @@ function detailGoods(id) {
   dialog('商品详情 · ' + g.id,
     g.name + '\n分类：' + catName(g.cat) + '　售价：¥' + money(g.price) +
     '\n运费：' + (g.ship === '' || g.ship == null ? '默认（跟随站点设置）' : '¥' + money(g.ship) + ' / 件商品') +
+    '\n重量：' + (g.weight === '' || g.weight == null ? '默认（跟随站点设置）' : weightText(g.weight) + ' / 件') +
     '\n库存：' + g.stock + '　销量：' + (g.sales || 0) + '　状态：' + (g.on !== false ? '在售' : '已下架') +
     '\n商品图：' + (Array.isArray(g.imageList) ? g.imageList.length : (g.image ? 1 : 0)) + ' 张（第 1 张为主图）' +
     '\n标签：' + (g.tags || []).join('、') + '　描述：' + (g.desc || '（无）'));
@@ -587,10 +592,13 @@ function saveGoods(forceOn) {
   const shipRaw = $('fShip').value.trim();
   const ship = shipRaw === '' ? '' : parseFloat(shipRaw);
   if (ship !== '' && !(ship >= 0)) { toast('请填写正确的运费'); $('fShip').focus(); return; }
+  const weightRaw = $('fWeight').value.trim();
+  if (weightRaw !== '' && !/^\d{1,3}(?:\.\d{1,3})?$/.test(weightRaw)) { toast('请填写正确的重量（kg，最多三位小数）'); $('fWeight').focus(); return; }
+  const weight = weightRaw === '' ? '' : parseFloat(weightRaw);
   const payload = {
     name, cat, price,
     old: $('fOld').value ? parseFloat($('fOld').value) : '',
-    ship,
+    ship, weight,
     stock, sales: parseInt($('fSales').value, 10) || 0,
     tags: $('fTags').value.split(/[,，]/).map(s => s.trim()).filter(Boolean),
     desc: $('fDesc').value.trim(),

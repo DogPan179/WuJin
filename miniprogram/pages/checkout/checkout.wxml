@@ -26,7 +26,14 @@
         <view class="nm">{{item.name}}</view>
         <view class="sp">编号 {{item.id}}<text wx:if="{{!freeShip && item.shipCents > 0}}"> · 运费 ¥{{item.shipText}}</text></view>
       </view>
-      <view class="pr">¥{{item.priceText}}<text class="q">×{{item.count}}</text></view>
+      <view class="rt">
+        <view class="pr">¥{{item.priceText}}</view>
+        <view class="qty">
+          <text class="qty-btn" data-idx="{{index}}" data-step="-1" bindtap="stepCount">−</text>
+          <text class="qty-num">{{item.count}}</text>
+          <text class="qty-btn" data-idx="{{index}}" data-step="1" bindtap="stepCount">＋</text>
+        </view>
+      </view>
     </view>
   </view>
   <view class="empty" wx:else>
@@ -49,6 +56,10 @@
           <input class="km-inp" type="digit" placeholder="或填公里数" value="{{manualKm}}" bindinput="onManualKm" />
         </view>
       </view>
+    </view>
+    <view class="co-cell" wx:if="{{weightMode}}">
+      <text class="k">总重量</text>
+      <text class="v">{{weightText}} kg</text>
     </view>
     <view class="co-cell">
       <text class="k">运费</text>

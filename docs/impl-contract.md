@@ -85,13 +85,16 @@ order.reviewed   // 布尔，派生：该订单已评价
 - `POST /api/orders` body 追加可选 `couponId`：服务端校验券归属/未使用/未过期/满足门槛，
   计算 `discount`（`amount` 型直接减，`percent` 型按 `subtotal * percent / 100` 向下取两位小数；折扣不超过商品小计），
   订单 `total = subtotal + fee - discount`（不低于 0.01 元）；成功后把 userCoupon 置 `used` 并写 `orderId`。
-- **运费（fee）**：两种计费方式，由 `shipping.chargeMode` 决定（`goods` 按件 / `distance` 按公里）；
-  商品合计 `subtotal ≥ shipping.freeThreshold` 时整单免运费（门槛 0 = 不设包邮，两种方式都生效）。
+- **运费（fee）**：三种计费方式，由 `shipping.chargeMode` 决定（`goods` 按件 / `distance` 按公里 / `weight` 按重量）；
+  商品合计 `subtotal ≥ shipping.freeThreshold` 时整单免运费（门槛 0 = 不设包邮，三种方式都生效）。
   - `goods`（默认）：`fee = Σ(每种商品的运费)`，商品运费取 `goods.ship`（元，后台「商品 → 运费（元/件商品）」可设，`0` = 该商品免运费，空串 = 跟随 `shipping.defaultFee`），同一商品买多件只收一次。
   - `distance`：`POST /api/orders` 追加可选 `distanceKm`（0–500）。收货地址带 `address.lat/lng` 且商家配了发货地 `shipping.originLng/originLat` 时，服务端用 `haversineKm()` 算直线距离；否则必须传 `distanceKm`，两者都没有返回 400「请选择收货位置或填写 0–500 公里的配送距离」。
     计费里程 `billableKm = 直线距离 × shipping.distanceFactor`（默认 1.2，保留两位小数）；再按 `shipping.tiers`（每行 `公里数=运费`，如 `3=8`）取**不超过该公里数的第一档**运费，超出最后一档按 `shipping.extraPerKm`（元/公里，向上取整）累加，`shipping.maxFee > 0` 时封顶；未配阶梯时回落 `shipping.defaultFee`。
     订单落 `feeMode: 'distance'`、`distanceKm`（计费里程）、`distanceSource`（`gps` / `manual`）。
-  - 站点运费配置都在后台「文案与图片 → 运费设置」维护：`shipping.chargeMode`、`originLng`/`originLat`（后台「📍 当前位置」一键填）、`tiers`、`extraPerKm`、`maxFee`、`distanceFactor`、`defaultFee`、`freeThreshold`。
+  - `weight`（顺丰式首重+续重）：整单只收一次运费，`总重量 = Σ(goods.weight × 数量)`；商品 `weight`（kg，最多三位小数，空串 = 跟随 `shipping.defaultWeight`，默认 1kg）。
+    `shipping.weightBase`（首重 kg，默认 1）以内只收 `shipping.weightBaseFee`（默认 10 元）；超出首重按 `shipping.weightStep`（续重单位 kg，默认 1）**向上取整**计数，每个单位加 `shipping.weightStepFee`（默认 5 元）；`shipping.maxFee > 0` 时封顶。
+    订单落 `feeMode: 'weight'`、`totalWeightKg`（整单总重）。小程序端同口径实现在 `miniprogram/utils/shipping.js` 的 `weightFeeCents()`。
+  - 站点运费配置都在后台「文案与图片 → 运费设置」维护：`shipping.chargeMode`、`originLng`/`originLat`（后台「📍 当前位置」一键填）、`tiers`、`extraPerKm`、`maxFee`、`distanceFactor`、`defaultFee`、`freeThreshold`、`defaultWeight`、`weightBase`、`weightBaseFee`、`weightStep`、`weightStepFee`。
     公里阶梯保存时校验：每行必须能解析、公里数严格递增且不重复、运费不能比上一档更便宜；经纬度要求经度 −180~180、纬度 −90~90。
 - **收货地址坐标**：`POST /api/addresses` 可带 `lat`/`lng`（小程序「地图选点」），服务端只接受有限数值、经度 ≤180、纬度 ≤90 且非 (0,0)，规整到 6 位小数；`GET /api/addresses` 原样返回（未设置为 0）。
   订单 `closed`（取消）时把券恢复为 `unused`、清空 `usedAt`/`orderId`。

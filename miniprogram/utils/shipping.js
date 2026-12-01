@@ -57,6 +57,21 @@ function distanceFeeCents(km, cfg) {
   return Math.max(0, cents);
 }
 
+// 按重量（顺丰式首重+续重）求运费（分），与服务端 server/site.js 的 weightFee 同口径
+function weightFeeCents(totalKg, cfg) {
+  const c = cfg || {};
+  const kg = Math.round(num(totalKg, 0) * 1000) / 1000;
+  const baseKg = num(c.weightBase, 1) || 1;
+  const stepKg = num(c.weightStep, 1) || 1;
+  const baseFee = Math.round(num(c.weightBaseFee, 10) * 100);
+  const stepFee = Math.round(num(c.weightStepFee, 5) * 100);
+  let cents = baseFee;
+  if (kg > baseKg + 1e-9) cents = baseFee + Math.ceil((kg - baseKg) / stepKg - 1e-9) * stepFee;
+  const cap = num(c.maxFee, 0);
+  if (cap > 0) cents = Math.min(cents, Math.round(cap * 100));
+  return Math.max(0, cents);
+}
+
 // 发货地坐标（未配置或填 0 视为未设置）
 function origin(cfg) {
   const c = cfg || {};
@@ -68,4 +83,4 @@ function origin(cfg) {
   return { lng, lat };
 }
 
-module.exports = { parseTiers, haversineKm, billableKm, distanceFeeCents, origin };
+module.exports = { parseTiers, haversineKm, billableKm, distanceFeeCents, weightFeeCents, origin };

@@ -22,6 +22,7 @@ Page({
     reviews: [],
     shownReviews: [],
     showAllReviews: false,
+    qty: 1,
     s: {}
   },
 
@@ -65,7 +66,8 @@ Page({
         favorited: g.favorited === true,
         rating: (Number(g.rating) || 0).toFixed(1),
         reviewCount: Number(g.reviewCount) || 0,
-        soldOut: !(g.stock > 0)
+        soldOut: !(g.stock > 0),
+        qty: 1
       });
       this.loadReviews();
     }).catch(err => {
@@ -132,17 +134,43 @@ Page({
     ];
   },
 
+  // 详情页数量增减：1 – min(库存, 999)
+  maxQty() {
+    const g = this.data.g;
+    const stock = Math.max(0, Math.min(999, Number(g && g.stock) || 0));
+    return stock || 1;
+  },
+  stepQty(e) {
+    const step = Number(e.currentTarget.dataset.step) || 0;
+    const g = this.data.g;
+    if (!g || !step) return;
+    const next = Math.max(1, Math.min(this.maxQty(), (Number(this.data.qty) || 1) + step));
+    if (next === this.data.qty) {
+      if (step > 0) wx.showToast({ title: '已达库存上限', icon: 'none' });
+      return;
+    }
+    this.setData({ qty: next });
+  },
+
+  // 加购 / 立即购买时带上商品快照（重量用于按重量计费）
+  cartItem(g, count) {
+    return {
+      id: g.id, name: g.name, price: g.price, count, checked: true,
+      em: g.em, bg: g.bg, image: g.image || '', stock: g.stock,
+      ship: g.ship === '' || g.ship == null ? '' : Number(g.ship),
+      weight: g.weight === '' || g.weight == null ? '' : Number(g.weight)
+    };
+  },
+
   addToCart() {
     const g = this.data.g;
     if (!g) return;
     if (g.stock <= 0) { wx.showToast({ title: '暂时缺货', icon: 'none' }); return; }
     const app = getApp();
+    const add = Math.max(1, Math.min(this.maxQty(), Number(this.data.qty) || 1));
     const it = app.globalData.cart.find(x => x.id === g.id);
-    if (it) it.count += 1;
-    else app.globalData.cart.push({
-      id: g.id, name: g.name, price: g.price, count: 1, checked: true,
-      em: g.em, bg: g.bg, image: g.image || '', stock: g.stock, ship: g.ship === '' || g.ship == null ? '' : Number(g.ship)
-    });
+    if (it) it.count = Math.min(this.maxQty(), (Number(it.count) || 0) + add);
+    else app.globalData.cart.push(this.cartItem(g, add));
     app.saveCart();
     wx.showToast({ title: '已加入购物车', icon: 'success' });
   },
@@ -150,10 +178,10 @@ Page({
   buyNow() {
     const g = this.data.g;
     if (!g || g.stock <= 0) return;
-    wx.setStorageSync('settle', {
-      type: 'buyNow',
-      items: [{ id: g.id, name: g.name, price: g.price, count: 1, em: g.em, bg: g.bg, image: g.image || '', stock: g.stock, ship: g.ship === '' || g.ship == null ? '' : Number(g.ship) }]
-    });
+    const count = Math.max(1, Math.min(this.maxQty(), Number(this.data.qty) || 1));
+    const item = this.cartItem(g, count);
+    delete item.checked;
+    wx.setStorageSync('settle', { type: 'buyNow', items: [item] });
     wx.navigateTo({ url: '/pages/checkout/checkout' });
   },
 

@@ -15,8 +15,16 @@
 .co-row .bd { flex: 1; min-width: 0; }
 .co-row .nm { font-size: 26rpx; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .co-row .sp { font-size: 22rpx; color: #9AA1AC; margin-top: 8rpx; }
-.co-row .pr { text-align: right; font-size: 26rpx; color: #1A1D21; }
-.co-row .pr .q { display: block; color: #9AA1AC; font-size: 22rpx; margin-top: 8rpx; }
+.co-row .rt { display: flex; flex-direction: column; align-items: flex-end; flex-shrink: 0; }
+.co-row .pr { font-size: 26rpx; color: #1A1D21; }
+.co-row .q { display: block; color: #9AA1AC; font-size: 22rpx; margin-top: 8rpx; }
+.co-row .qty { display: flex; align-items: center; margin-top: 10rpx; }
+.co-row .qty-btn {
+  width: 44rpx; height: 44rpx; line-height: 40rpx; text-align: center; font-size: 26rpx;
+  color: #1A1D21; background: #F2F4F7; border-radius: 8rpx;
+}
+.co-row .qty-btn:active { background: #E4E7EC; }
+.co-row .qty-num { min-width: 56rpx; text-align: center; font-size: 26rpx; color: #1A1D21; }
 
 .co-cell { background: #fff; margin: 20rpx 32rpx 0; border-radius: 24rpx; padding: 26rpx 30rpx; display: flex; font-size: 27rpx; align-items: center; }
 .co-cell .k { color: #5A616B; }

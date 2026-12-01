@@ -82,8 +82,27 @@ const SITE_GROUPS = [
     key: 'shipping', label: '运费设置',
     fields: [
       { key: 'shipping.chargeMode', label: '计费方式', type: 'select', max: 8, default: 'goods',
-        options: [{ value: 'goods', label: '按件计费（商品运费）' }, { value: 'distance', label: '按公里计费（同城配送）' }],
-        hint: '按件：沿用每件商品的运费；按公里：按收货点与发货地的距离阶梯收费' },
+        options: [
+          { value: 'goods', label: '按件计费（商品运费）' },
+          { value: 'distance', label: '按公里计费（同城配送）' },
+          { value: 'weight', label: '按重量计费（首重+续重）' }
+        ],
+        hint: '按件：沿用每件商品的运费；按公里：按收货点与发货地的距离阶梯收费；按重量：按整单总重量的首重+续重收费' },
+      { key: 'shipping.defaultWeight', label: '默认单件重量（kg）', max: 6, default: '1',
+        pattern: '^\\d{1,3}(?:\\.\\d{1,3})?$', patternError: '重量需为 0–999 之间的数字，最多三位小数',
+        hint: '按重量计费时，商品未填写重量的按此重量计算（0 表示不计重量）' },
+      { key: 'shipping.weightBase', label: '首重重量（kg）', max: 6, default: '1',
+        pattern: '^\\d{1,3}(?:\\.\\d{1,3})?$', patternError: '首重需为 0–999 之间的数字，最多三位小数',
+        hint: '顺丰式计费：总重量不超过首重时只收首重运费' },
+      { key: 'shipping.weightBaseFee', label: '首重运费（元）', max: 8, default: '10',
+        pattern: '^\\d{1,5}(?:\\.\\d{1,2})?$', patternError: '首重运费需为 0–99999 之间的数字，最多两位小数',
+        hint: '首重以内的运费' },
+      { key: 'shipping.weightStep', label: '续重单位（kg）', max: 6, default: '1',
+        pattern: '^\\d{1,3}(?:\\.\\d{1,3})?$', patternError: '续重单位需为 0–999 之间的数字，最多三位小数',
+        hint: '超出首重的部分，按此单位向上取整计数（填 0 按 1kg 处理）' },
+      { key: 'shipping.weightStepFee', label: '每续重单位运费（元）', max: 8, default: '5',
+        pattern: '^\\d{1,5}(?:\\.\\d{1,2})?$', patternError: '续重运费需为 0–99999 之间的数字，最多两位小数',
+        hint: '每满一个续重单位加收的运费，如首重 1kg 10 元、续重 1kg 5 元' },
       { key: 'shipping.originLng', label: '发货地经度', max: 12, default: '', optional: true,
         pattern: '^-?\\d{1,3}(?:\\.\\d{1,6})?$', patternError: '经度需为 -180 到 180 之间的数字',
         hint: '按公里计费时用于计算距离；点右侧「📍 当前位置」可自动填写' },
@@ -272,6 +291,28 @@ function distanceFee(rawKm, values) {
   return Math.max(0, Math.min(cents, 100000000));
 }
 
+// 按重量（顺丰式首重+续重）求运费（分）：总重量不超过首重只收首重运费，
+// 超出部分按续重单位向上取整计数；maxFee>0 封顶。第二参数可为扁平 values，也可为 { values }。
+function weightFee(totalKg, cfg) {
+  const v = cfg && cfg.values && typeof cfg.values === 'object' ? cfg.values : (cfg || {});
+  const kg = Math.round(Number(totalKg) * 1000) / 1000;
+  const pick = (key, fallback) => {
+    const n = Number(v[key]);
+    return Number.isFinite(n) && n >= 0 ? n : fallback;
+  };
+  const baseKg = pick('shipping.weightBase', 1) || 1;
+  const baseFee = Math.round(pick('shipping.weightBaseFee', 10) * 100);
+  const stepKg = pick('shipping.weightStep', 1) || 1;
+  const stepFee = Math.round(pick('shipping.weightStepFee', 5) * 100);
+  let cents = baseFee;
+  if (Number.isFinite(kg) && kg > baseKg + 1e-9) {
+    cents = baseFee + Math.ceil((kg - baseKg) / stepKg - 1e-9) * stepFee;
+  }
+  const cap = Number(v['shipping.maxFee']);
+  if (Number.isFinite(cap) && cap > 0) cents = Math.min(cents, Math.round(cap * 100));
+  return Math.max(0, Math.min(Math.round(cents), 100000000));
+}
+
 // 'brand.name' → 'brandName'，小程序端 setData 用的键名
 const camel = key => key.split('.').map((part, i) => i ? part[0].toUpperCase() + part.slice(1) : part).join('');
 
@@ -367,5 +408,5 @@ function validateSiteValues(body, canonicalImage) {
 module.exports = {
   SITE_GROUPS, SITE_FIELDS, SITE_DEFAULTS, SITE_IMAGE_KEYS, SITE_MAP,
   camel, siteValues, sitePayload, siteSchema, validateSiteValues,
-  parseTiers, tiersProblem, haversineKm, billableKm, distanceFee
+  parseTiers, tiersProblem, haversineKm, billableKm, distanceFee, weightFee
 };

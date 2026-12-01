@@ -24,7 +24,7 @@ Page({
     feeLabel: '', feeFreeLabel: '',
     remark: '', submitting: false, showPrivacy: false, payStatus: 'unknown', s: {},
     distanceMode: false, distanceKm: 0, distanceSource: '', manualKm: '', locating: false, feePending: false,
-    pointLat: 0, pointLng: 0
+    pointLat: 0, pointLng: 0, weightMode: false, weightText: '0'
   },
   // 按公里计费时的站点配置（单位：公里 / 元）
   distanceCfg() {
@@ -35,7 +35,24 @@ Page({
       maxFee: site.get('shipping.maxFee'), defaultFee: site.get('shipping.defaultFee')
     };
   },
+  // 按重量计费时的站点配置（顺丰式首重 + 续重，单位：kg / 元）
+  weightCfg() {
+    return {
+      weightBase: site.get('shipping.weightBase'), weightBaseFee: site.get('shipping.weightBaseFee'),
+      weightStep: site.get('shipping.weightStep'), weightStepFee: site.get('shipping.weightStepFee'),
+      maxFee: site.get('shipping.maxFee')
+    };
+  },
+  // 单个商品的重量（kg）：商品自填优先，留空跟随「默认单件重量」
+  itemWeight(it) {
+    if (!it) return 0;
+    const raw = it.weight;
+    if (raw === '' || raw == null) return Math.max(0, num(site.get('shipping.defaultWeight')) || 1);
+    const n = Number(raw);
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  },
   isDistanceMode() { return site.get('shipping.chargeMode') === 'distance'; },
+  isWeightMode() { return site.get('shipping.chargeMode') === 'weight'; },
 
   onShow() {
     this.applySite();
@@ -58,7 +75,7 @@ Page({
   // 应用商家后台配置的文案与图片
   applySite() {
     const distanceMode = this.isDistanceMode();
-    const patch = { s: site.snapshot(), distanceMode };
+    const patch = { s: site.snapshot(), distanceMode, weightMode: this.isWeightMode() };
     if (this.data.items.length) Object.assign(patch, this.feeLabels(this.data.feeText));
     this.setData(patch);
   },
@@ -67,7 +84,8 @@ Page({
     const note = site.get('checkout.freeShippingNote');
     const line = siteCents('shipping.freeThreshold', 9900);
     // 包邮门槛为 0 表示不设包邮，此时按当前计费方式提示
-    const tip = line > 0 ? ('满 ' + money(line / 100) + ' 包邮') : (this.isDistanceMode() ? '按公里计费' : '按件计费');
+    const tip = line > 0 ? ('满 ' + money(line / 100) + ' 包邮')
+      : (this.isDistanceMode() ? '按公里计费' : this.isWeightMode() ? '按重量计费' : '按件计费');
     return { feeLabel: '¥' + feeText + '（' + tip + '）', feeFreeLabel: '¥0.00（' + note + '）' };
   },
 
@@ -110,10 +128,11 @@ Page({
       items = getApp().globalData.cart.filter(i => i.checked).map(i => Object.assign({}, i));
     }
     const distanceMode = this.isDistanceMode();
+    const weightMode = this.isWeightMode();
     const defFee = siteCents('shipping.defaultFee', 800);
     items = items.map(i => {
-      // 按公里计费时不再按件收商品运费；按件计费时商品自定义运费优先，留空跟随默认运费
-      const own = distanceMode ? 0 : (i.ship === '' || i.ship == null ? defFee : shipCents(i.ship));
+      // 按公里/按重量计费都是整单一次性运费，不再按件累加；按件计费时商品自定义运费优先，留空跟随默认
+      const own = distanceMode || weightMode ? 0 : (i.ship === '' || i.ship == null ? defFee : shipCents(i.ship));
       return Object.assign({}, i, { priceText: money(i.price), shipCents: own, shipText: money(own / 100) });
     });
     const sub = items.reduce((s, i) => s + i.price * i.count, 0);
@@ -121,9 +140,62 @@ Page({
     this.setData({
       items,
       count: items.reduce((s, i) => s + i.count, 0),
-      subText: money(sub)
+      subText: money(sub),
+      weightText: this.totalWeightText(items)
     });
     this.estimate();
+  },
+
+  // 整单总重量（kg，保留三位小数），按重量计费时用于展示与预估
+  totalWeight(items) {
+    const kg = (items || []).reduce((s, i) => s + this.itemWeight(i) * i.count, 0);
+    return Math.round(kg * 1000) / 1000;
+  },
+  totalWeightText(items) {
+    return String(Math.round(this.totalWeight(items) * 1000) / 1000);
+  },
+
+  // 商品数量增减（结算页可直接改数量）：按库存与 1–999 夹取，改完同步回购物车 / 立即购买清单
+  stepCount(e) {
+    const idx = Number(e.currentTarget.dataset.idx);
+    const step = Number(e.currentTarget.dataset.step) || 0;
+    const items = (this.data.items || []).slice();
+    const it = items[idx];
+    if (!it || !step) return;
+    // 库存未知（老购物车数据）时不限制上限；库存为 0 时不允许再加
+    const stockRaw = it.stock;
+    const stock = stockRaw === '' || stockRaw == null ? 999 : Math.max(0, Math.min(999, num(stockRaw)));
+    const next = Math.max(1, Math.min(stock || 1, (num(it.count) || 1) + step));
+    if (next === it.count) {
+      if (step > 0 && stock && next >= stock) wx.showToast({ title: '已达库存上限', icon: 'none' });
+      return;
+    }
+    it.count = next;
+    this._sub = Math.round(items.reduce((s, i) => s + i.price * i.count, 0) * 100) / 100;
+    this.setData({
+      items,
+      count: items.reduce((s, i) => s + i.count, 0),
+      subText: money(this._sub),
+      weightText: this.totalWeightText(items)
+    });
+    this.syncSettle(items);
+    this.estimate();
+    if (this.data.coupons.length || this._sub > 0) this.loadCoupons();
+  },
+
+  // 把结算页改过的数量写回数据源（立即购买写 settle，购物车写 globalData.cart）
+  syncSettle(items) {
+    const counts = new Map(items.map(i => [i.id, i.count]));
+    const settle = wx.getStorageSync('settle');
+    if (settle && settle.type === 'buyNow') {
+      const next = (settle.items || []).map(i => counts.has(i.id) ? Object.assign({}, i, { count: counts.get(i.id) }) : i);
+      wx.setStorageSync('settle', Object.assign({}, settle, { items: next }));
+      return;
+    }
+    const app = getApp();
+    const cart = app.globalData.cart || [];
+    cart.forEach(i => { if (counts.has(i.id)) i.count = counts.get(i.id); });
+    if (typeof app.saveCart === 'function') app.saveCart();
   },
 
   // 根据计费方式 + 配送距离 + 包邮门槛计算运费并刷新金额
@@ -140,6 +212,11 @@ Page({
     } else if (distanceMode) {
       hadFee = km > 0;
       if (hadFee) fee = shipping.distanceFeeCents(km, this.distanceCfg()) / 100;
+    } else if (this.isWeightMode()) {
+      // 按重量计费：整单总重量套「首重 + 续重」，不是按商品种类收固定运费
+      const kg = this.totalWeight(items);
+      hadFee = kg > 0;
+      if (hadFee) fee = shipping.weightFeeCents(kg, this.weightCfg()) / 100;
     } else {
       hadFee = items.reduce((s, i) => s + i.shipCents, 0) > 0;
       fee = items.reduce((s, i) => s + i.shipCents, 0) / 100;
@@ -352,7 +429,11 @@ Page({
       return;
     }
     for (const it of items) {
-      if (it.count > it.stock) { wx.showToast({ title: it.name.slice(0, 8) + ' 库存不足', icon: 'none' }); return; }
+      // 库存未知（老购物车数据没有 stock）时不拦，交给服务端最终校验
+      if (it.stock != null && it.stock !== '' && it.count > it.stock) {
+        wx.showToast({ title: it.name.slice(0, 8) + ' 库存不足', icon: 'none' });
+        return;
+      }
     }
 
     this.setData({ submitting: true });

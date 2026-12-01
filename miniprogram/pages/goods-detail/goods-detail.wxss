@@ -35,6 +35,14 @@
 .action-bar .ico { width: 92rpx; text-align: center; font-size: 20rpx; color: #5A616B; display: flex; flex-direction: column; gap: 2rpx; }
 .action-bar .ico .i { font-size: 38rpx; }
 .abtn { flex: 1; font-size: 28rpx; padding: 0; }
+.qty-bar { display: flex; align-items: center; gap: 6rpx; flex-shrink: 0; }
+.qty-bar .qty-lb { font-size: 22rpx; color: #9AA1AC; margin-right: 4rpx; }
+.qty-bar .qty-btn {
+  width: 52rpx; height: 52rpx; line-height: 48rpx; text-align: center;
+  font-size: 30rpx; color: #1A1D21; background: #F2F4F7; border-radius: 10rpx;
+}
+.qty-bar .qty-btn:active { background: #E4E7EC; }
+.qty-bar .qty-num { min-width: 64rpx; text-align: center; font-size: 28rpx; color: #1A1D21; }
 .abtn::after { border: none; }
 
 /* 客服/收藏按钮：用 button 时去掉默认样式 */
