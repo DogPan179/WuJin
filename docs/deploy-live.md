@@ -1,4 +1,4 @@
-# 线上部署记录（2026-11-29 更新）
+# 线上部署记录（2026-12-01 更新）
 
 ## 目标环境
 
@@ -26,6 +26,41 @@
    只替换应用文件，**不动** `/etc/wujin/wujin.env` 与 `/var/lib/wujin`。
 4. `sudo systemctl restart wujin.service`，随后验证 `NRestarts=0`、`journalctl` 无异常。
 5. 冒烟：`/api/ping` 必须仍是 `{"mode":"real","mock":false}`；`/admin/` 未认证 401、认证后 200。
+
+## 2026-12-01 发布（按重量计费 + 结算页商品数量增减）
+
+发布包时间戳 `20261201-0845`，来源 = 本地 `main` 的 `HEAD`（`327590b`，`git archive` 导出），覆盖 8 个文件（`server/{index.js,auth.js,seed.js,site.js,wechatpay.js}`、`admin/{index.html,assets/admin.js,assets/admin.css}`）。
+
+发布前线上是 `20261130-060617` 的版本（2026-11-30 06:07 发布），本次带上 `327590b`（运费第三种计费方式「按重量」+ 结算页 −/＋ 改数量）。
+
+| 项 | 内容 |
+| --- | --- |
+| 安装后 sha256 | `server/index.js` = `1fafd64e52804b29f78f37b45e0f3f54c9fe24af2c4fce6b92a5db3b91d411d5`（101278 B） |
+| | `server/site.js` = `4da91c5875ad1c63f7ca91fcec989c9e42dd33be67071cf7a9c3e854c7502adf`（24942 B） |
+| | `server/seed.js` = `480241c980cfc56138353e6a12e560ccb05e0e525e2c55044248280f83221469`（7237 B） |
+| | `server/auth.js` = `27cc4e425f77e52c97c7487ed940c4d7af4a7426e420f6303480fc53a01df91e`（2953 B） |
+| | `server/wechatpay.js` = `43508f827474fefda65139c2b1cc3359ce4726cb1c193aa7f7c0ec44e8fc35eb`（10753 B） |
+| | `admin/index.html` = `e55d5cc9033836f4f5d0ac1215b50d414e33844adb5ffcd4cdde9e01658bd000`（25430 B） |
+| | `admin/assets/admin.js` = `8704b51ce65b20852c8be08022bdbdc38f17cc8fad50d7a4651aa3215ec1f9f9`（114313 B） |
+| | `admin/assets/admin.css` = `cbfe3bcbc4a3e749c75043531c709f7178c8f10dfb45c57b8f81a819c176f9a2`（18321 B） |
+| 备份 | `/var/backups/wujin/state-20261201-0845.tar.gz`、`app-20261201-0845.tar.gz`、`wujin.env-20261201-0845` |
+| 重启 | `systemctl restart wujin` → `active/running`，`NRestarts=0`，`ActiveEnterTimestamp=Tue 2026-12-01 08:50:25 CST`，日志仅 `[WuJin Mall] Listening on 127.0.0.1:3000` |
+
+冒烟结果：内网与公网 `/api/ping` 均 `{"ok":true,"data":{"mode":"real","mock":false}}`；`/api/site`、`/api/goods` 200；`/admin/` 未认证 401。数据未改动：`/var/lib/wujin/db.json` 54000 B、订单 62、商品 10。
+
+功能核对：
+
+- `/api/site` 的 `values` 共 14 个 `shipping.*` 键：`chargeMode`、`defaultFee`、`freeThreshold`、`originLng`、`originLat`、`tiers`、`extraPerKm`、`maxFee`、`distanceFactor`，新增 `defaultWeight`=1、`weightBase`=1、`weightBaseFee`=10、`weightStep`=1、`weightStepFee`=5（按重量计费已上线，但线上 `chargeMode` 仍为 `goods`、`freeThreshold` 为 `500`）。
+- 公开 `/api/goods` 9 条商品全部带 `weight` 字段（当前均为空串，即跟随 `shipping.defaultWeight`）。
+- 线上 `/admin/assets/admin.js` 114313 B，含商品表单重量字段与列表「重量」列（空值显示「默认」）。
+
+> 要真正按重量收运费，还需在后台「文案与图片 → 运费设置」把计费方式切到「按重量」，并给商品填单件重量（kg，留空=1kg）。金额口径由 `tests/weight-shipping.test.js` 等 111 项本地测试覆盖。
+
+### 小程序（本次只编译，未上传新版本）
+
+`cli.bat preview` 编译成功，包体 TOTAL 231.3 KB（236878 B）；`cli.bat open` 已打开项目窗口，并用 `miniprogram-automator` 连 `ws://[::1]:9420` 在模拟器实测结算页：数量 −/＋ 步进器正常（`WJ-0009` 12.50 元/件，＋1 件 → 小计 37.50、运费 8、合计 45.50；连点两次 − 回到 1 件 → 小计 12.50、合计 20.50），`settle` 存储同步写回。**尚未 `cli.bat upload`**，需上传后在公众平台提审；提审前 `miniprogram/utils/legal.js` 的 `META.operator`/`contactEmail` 占位符仍必须替换。
+
+回滚：`tar -xzf /var/backups/wujin/app-20261201-0845.tar.gz -C /opt/wujin/app && systemctl restart wujin`。
 
 ## 2026-11-30 发布（商品实物图 + 按公里计费上线）
 
