@@ -78,3 +78,17 @@
 .rv-more { text-align: center; font-size: 24rpx; color: #E86A05; padding-top: 22rpx; }
 .rv-empty { font-size: 24rpx; color: #9AA1AC; padding: 24rpx 0 8rpx; }
 
+/* 规格（型号）：与淘宝/京东的型号条一致——一列一列排，选中态用橙色描边 */
+.spec-card { margin-top: 2rpx; background: #fff; padding: 26rpx 32rpx 8rpx; }
+.spec-hd { display: flex; align-items: baseline; margin-bottom: 18rpx; }
+.spec-hd .spec-t { font-size: 28rpx; font-weight: 700; color: #1A1D21; }
+.spec-hd .spec-n { margin-left: auto; font-size: 22rpx; color: #9AA1AC; }
+.spec-list { display: flex; flex-direction: column; }
+.spec-i { display: flex; align-items: center; padding: 20rpx 22rpx; margin-bottom: 16rpx;
+  background: #F7F8FA; border: 2rpx solid transparent; border-radius: 14rpx; }
+.spec-i.on { background: #FFF6EC; border-color: #E86A05; }
+.spec-i .spec-nm { font-size: 26rpx; color: #1A1D21; flex: 1; padding-right: 16rpx; }
+.spec-i.on .spec-nm { color: #E86A05; font-weight: 600; }
+.spec-i .spec-pr { font-size: 26rpx; color: #E86A05; font-weight: 700; }
+.spec-i .spec-st { margin-left: 12rpx; font-size: 20rpx; color: #9AA1AC; }
+

@@ -152,6 +152,37 @@ const weightKg = n => {
   const v = Math.round(Number(n) * 1000) / 1000;
   return Number.isFinite(v) ? v : null;
 };
+// 商品规格（型号）：一组可选的型号，每个型号单独定价、单独库存与重量。
+// 空数组表示该商品不分规格（老数据），此时价格 / 库存 / 重量全部沿用商品本身。
+const SPEC_MAX = 60;
+function specList(raw) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  const used = new Set();
+  raw.slice(0, SPEC_MAX).forEach((s, i) => {
+    if (!s || typeof s !== 'object') return;
+    const name = text(s.name, 40);
+    if (!name) return;
+    let id = safeKey(s.id) ? s.id : 'S' + (i + 1);
+    while (used.has(id)) id += 'x';
+    if (id.length > 64) return;
+    const price = cents(s.price);
+    if (price === null) return;
+    used.add(id);
+    const w = weightKg(s.weight);
+    out.push({ id, name, price: price / 100, stock: nonnegativeInt(s.stock), weight: w === null ? '' : w });
+  });
+  return out;
+}
+// 单件商品的重量（kg）：规格自填 > 商品自填 > 默认单件重量
+const specWeight = (spec, g) => {
+  if (spec && spec.weight !== '' && spec.weight != null) {
+    const w = weightKg(spec.weight);
+    if (w !== null) return w;
+  }
+  const own = g && g.weight !== '' && g.weight != null ? weightKg(g.weight) : null;
+  return own === null ? null : own;
+};
 // 运费配置：后台「运费设置」可改；运费固定按重量（首重+续重）计算，缺省回落到 99 元免运费
 function shippingCfg(db) {
   const values = siteCfg.siteValues(db);
@@ -493,11 +524,19 @@ function goodsPhotos(g) {
   return out;
 }
 function projectGoods(g) {
-  const { id, name, cat, price, old, stock, sales, tags, desc, on, hot, em, bg, weight } = g;
+  const { id, name, cat, old, sales, tags, desc, on, hot, em, bg, weight } = g;
   // weight 为空串表示「未单独设置，跟随默认单件重量」；数字表示该商品单件重量（kg）
   const weightOut = weight === '' || weight == null ? '' : (weightKg(weight) === null ? '' : weightKg(weight));
   const photos = goodsPhotos(g);
-  return { id, name, cat, price, old, stock, sales, tags, desc, image: photos[0] || '', imageList: photos, on, hot, em, bg, weight: weightOut };
+  // 规格（型号）：有规格时商品的价格 / 库存是「各规格里最便宜的价格」与「库存合计」，详情页由买家选型号
+  const specs = (Array.isArray(g.specs) ? g.specs : []).map(s => ({ id: s.id, name: s.name, price: s.price, stock: s.stock, weight: s.weight }));
+  let price = g.price;
+  let stock = g.stock;
+  if (specs.length) {
+    price = Math.min(...specs.map(s => s.price));
+    stock = specs.reduce((sum, s) => sum + (Number(s.stock) || 0), 0);
+  }
+  return { id, name, cat, price, old, stock, sales, tags, desc, image: photos[0] || '', imageList: photos, on, hot, em, bg, weight: weightOut, specs };
 }
 const publicCategories = db => db.cats.filter(c => c.on === true);
 function publicGoods(db) {
@@ -856,10 +895,15 @@ function createServer({ env = process.env, payment = wpay } = {}) {
         if (!Array.isArray(b.items) || !b.items.length || b.items.length > 50) return bad(res, 400, '商品清单无效');
         const current = storage.db;
         const active = publicGoods(current);
+        // 同一商品的不同规格要分别成行，所以聚合键是「商品 id + 规格 id」
         const totals = new Map();
         for (const it of b.items) {
-          if (!it || !safeKey(it.id) || !Number.isSafeInteger(it.count) || it.count < 1 || it.count > 999) return bad(res, 400, '商品或数量无效');
-          totals.set(it.id, (totals.get(it.id) || 0) + it.count);
+          if (!it || !safeKey(it.id) || (it.specId != null && it.specId !== '' && !safeKey(it.specId))
+            || !Number.isSafeInteger(it.count) || it.count < 1 || it.count > 999) return bad(res, 400, '商品或数量无效');
+          const key = String(it.id) + '|' + String(it.specId || '');
+          const hit = totals.get(key);
+          if (hit) hit.count += it.count;
+          else totals.set(key, { id: it.id, specId: it.specId || '', count: it.count });
         }
         const cfg = shippingCfg(current);
         // 配送方式：快递 express / 到店自提 pickup。商家只开通一种时强制该种；自提整单不收运费
@@ -868,15 +912,22 @@ function createServer({ env = process.env, payment = wpay } = {}) {
         const items = [];
         let subtotal = 0;
         let totalWeightKg = 0; // 整单总重量（商品重量 × 数量）累加，运费固定按重量计算
-        for (const [id, count] of totals) {
+        for (const { id, specId, count } of totals.values()) {
           const g = active.find(x => x.id === id);
           if (!g) return bad(res, 400, '商品不存在或已下架');
-          if (count > nonnegativeInt(g.stock) || count > 999) return bad(res, 400, '库存不足：' + g.name);
-          const price = cents(g.price);
+          // 有规格的商品必须选型号：价格、库存、重量都以型号为准
+          const specs = Array.isArray(g.specs) ? g.specs : [];
+          const spec = specId ? specs.find(s => s.id === specId) : null;
+          if (specs.length && !spec) return bad(res, 400, '请选择商品型号：' + g.name);
+          const stock = spec ? spec.stock : g.stock;
+          if (count > nonnegativeInt(stock) || count > 999) return bad(res, 400, '库存不足：' + g.name + (spec ? ' ' + spec.name : ''));
+          const price = cents(spec ? spec.price : g.price);
           if (price === null) return bad(res, 409, '商品价格配置无效');
-          items.push({ id, name: g.name, price: price / 100, count, em: g.em, bg: g.bg, image: canonicalImage(g.image) });
+          items.push({ id, name: g.name, price: price / 100, count, em: g.em, bg: g.bg, image: canonicalImage(g.image),
+            specId: spec ? spec.id : '', specName: spec ? spec.name : '' });
           subtotal += price * count;
-          totalWeightKg += goodsWeight(cfg, g) * count;
+          const w = spec ? specWeight(spec, g) : goodsWeight(cfg, g);
+          totalWeightKg += (w === null ? cfg.defWeight : w) * count;
         }
         // 运费固定按重量：整单总重量套「首重 + 续重」；商品未填重量时用默认单件重量
         totalWeightKg = Math.round(totalWeightKg * 1000) / 1000;
@@ -1646,14 +1697,23 @@ function createServer({ env = process.env, payment = wpay } = {}) {
         const old = b.old === '' || b.old == null ? '' : cents(b.old);
         // 重量留空 = 跟随「默认单件重量」；填写时按 kg 校验，最多三位小数
         const weightIn = b.weight === '' || b.weight == null ? '' : weightKg(b.weight);
-        if (!name || !current.cats.some(c => c.key === b.cat) || price === null || old === null || weightIn === null || (b.id && !safeKey(b.id))) return bad(res, 400, '商品字段无效');
+        // 规格（型号）：传了 specs 就以它为准（每个型号自带价格/库存/重量），一项都没填等于不分规格
+        const specsIn = Array.isArray(b.specs) ? b.specs.filter(s => s && text(s.name, 40)).slice(0, SPEC_MAX) : [];
+        const specs = specsIn.length ? specList(specsIn) : [];
+        if (specsIn.length && specs.length !== specsIn.length) return bad(res, 400, '规格字段无效');
+        if (!name || !current.cats.some(c => c.key === b.cat) || old === null || weightIn === null || (b.id && !safeKey(b.id))) return bad(res, 400, '商品字段无效');
+        // 不分规格时必须填商品价格；有规格时价格取最低规格价，商品级价格只作为兜底
+        if (!specs.length && price === null) return bad(res, 400, '商品字段无效');
+        const specPriceMin = specs.length ? specs.reduce((min, s) => Math.min(min, Math.round(s.price * 100)), Infinity) : null;
         // 商品实物图：image 是主图，imageList 是全部图片（主图在前、去重、最多 12 张）
         const imageList = [];
         [canonicalImage(b.image)].concat(Array.isArray(b.imageList) ? b.imageList.slice(0, 12) : []).forEach(v => {
           const u = canonicalImage(v);
           if (u && imageList.indexOf(u) < 0 && imageList.length < 12) imageList.push(u);
         });
-        const norm = { name, cat: b.cat, price: price / 100, old: old === '' ? '' : old / 100, stock: nonnegativeInt(b.stock), sales: nonnegativeInt(b.sales),
+        const norm = { name, cat: b.cat, price: specs.length ? specPriceMin / 100 : price / 100,
+          stock: specs.length ? specs.reduce((s, x) => s + (Number(x.stock) || 0), 0) : nonnegativeInt(b.stock),
+          specs, old: old === '' ? '' : old / 100, sales: nonnegativeInt(b.sales),
           tags: Array.isArray(b.tags) ? b.tags.slice(0, 20).map(t => text(t, 32)).filter(Boolean) : [], desc: text(b.desc, 8000),
           image: imageList[0] || '', imageList, on: b.on !== false, hot: b.hot === true, em: text(b.em, 12) || '📦', bg: color(b.bg, '#F2F4F7'),
           weight: weightIn === '' ? '' : weightIn };

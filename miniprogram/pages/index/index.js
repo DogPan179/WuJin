@@ -78,6 +78,8 @@ Page({
 
   quickAdd(e) {
     const g = e.currentTarget.dataset.item;
+    // 有规格的商品必须到详情页选型号，列表里的「加购」只在单规格时可用
+    if (g.specs && g.specs.length) { wx.navigateTo({ url: '/pages/goods-detail/goods-detail?id=' + g.id }); return; }
     if (g.stock <= 0) { wx.showToast({ title: '暂时缺货', icon: 'none' }); return; }
     const app = getApp();
     const it = app.globalData.cart.find(x => x.id === g.id);

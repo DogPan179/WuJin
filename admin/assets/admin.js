@@ -169,7 +169,7 @@ function seedCoupons() {
 
 /* ================= 状态与存储 ================= */
 const S = {
-  cats: [], goods: [], orders: [], gPage: 1, gSize: 8, oPage: 1, oSize: 8, oTab: 'all', editingId: null, images: [], mockPay: true,
+  cats: [], goods: [], orders: [], gPage: 1, gSize: 8, oPage: 1, oSize: 8, oTab: 'all', editingId: null, images: [], specs: [], mockPay: true,
   reviews: [], coupons: [], rvPage: 1, rvSize: 10, rvTotal: 0, rvGoodsId: '',
   cpEditing: null
 };
@@ -490,7 +490,7 @@ function renderGoods() {
     '<td><input type="checkbox"></td>' +
     '<td><div class="gcell"><span class="th">' + thumbHtml(g) + '</span><div><div class="nm">' + esc(g.name) + '</div><div class="id">' + esc(g.id) + '</div></div></div></td>' +
     '<td>' + esc(catName(g.cat)) + '</td>' +
-    '<td><b>¥' + money(g.price) + '</b></td>' +
+    '<td><b>¥' + money(g.price) + '</b>' + (Array.isArray(g.specs) && g.specs.length ? '<div class="id">' + g.specs.length + ' 个型号</div>' : '') + '</td>' +
     '<td>' + (g.weight === '' || g.weight == null ? '<span class="id">默认</span>' : weightText(g.weight)) + '</td>' +
     '<td' + (g.stock < 10 ? ' style="color:#E5484D;font-weight:700"' : '') + '>' + g.stock + '</td>' +
     '<td>' + (g.sales || 0) + '</td>' +
@@ -504,9 +504,71 @@ function renderGoods() {
   $('goodsPager').textContent = '共 ' + total + ' 条 · 第 ' + S.gPage + '/' + pages + ' 页';
 }
 
+/* ---- 规格型号（商品表单内） ---- */
+function renderSpecs() {
+  const body = $('specBody');
+  body.innerHTML = S.specs.map((s, i) =>
+    '<tr>' +
+    '<td><input class="inp" data-i="' + i + '" data-k="name" value="' + esc(s.name) + '" placeholder="如：RB-41D-1 单叶轮 0.75kw（380V）" oninput="Admin.specEdit(this)"></td>' +
+    '<td><input class="inp" data-i="' + i + '" data-k="price" type="number" step="0.01" min="0" value="' + esc(s.price) + '" placeholder="0.00" oninput="Admin.specEdit(this)"></td>' +
+    '<td><input class="inp" data-i="' + i + '" data-k="stock" type="number" min="0" value="' + esc(s.stock) + '" placeholder="0" oninput="Admin.specEdit(this)"></td>' +
+    '<td><input class="inp" data-i="' + i + '" data-k="weight" type="number" step="0.001" min="0" value="' + esc(s.weight) + '" placeholder="跟随商品" oninput="Admin.specEdit(this)"></td>' +
+    '<td><button class="sx" type="button" title="删除此型号" onclick="Admin.rmSpec(' + i + ')">×</button></td>' +
+    '</tr>').join('');
+  $('specHint').textContent = S.specs.length
+    ? '共 ' + S.specs.length + ' 个型号 · 型号名称与销售价必填；重量留空则跟随上面填写的单件重量'
+    : '还没有型号 · 单规格商品，直接使用上面的销售价与库存';
+}
+function specEdit(el) {
+  const i = Number(el.dataset.i);
+  const k = el.dataset.k;
+  if (!S.specs[i] || !k) return;
+  S.specs[i][k] = el.value;
+}
+function addSpec() {
+  if (S.specs.length >= 60) { toast('最多 60 个型号'); return; }
+  S.specs.push({ id: '', name: '', price: $('fPrice').value.trim(), stock: '', weight: '' });
+  renderSpecs();
+  const trs = $('specBody').querySelectorAll('tr');
+  const last = trs[trs.length - 1];
+  if (last) { const inp = last.querySelector('input'); if (inp) inp.focus(); }
+}
+function rmSpec(i) {
+  S.specs.splice(i, 1);
+  renderSpecs();
+}
+/* 校验并整理表单里的型号；返回 { specs } 或 { msg } */
+function specPayload() {
+  const out = [];
+  for (let i = 0; i < S.specs.length; i++) {
+    const s = S.specs[i] || {};
+    const name = String(s.name == null ? '' : s.name).trim();
+    const priceRaw = String(s.price == null ? '' : s.price).trim();
+    const stockRaw = String(s.stock == null ? '' : s.stock).trim();
+    const weightRaw = String(s.weight == null ? '' : s.weight).trim();
+    if (!name && !priceRaw && !stockRaw && !weightRaw) continue; // 整行留空按未填处理
+    const at = '第 ' + (i + 1) + ' 个型号';
+    if (!name) return { msg: at + '缺少型号名称' };
+    if (name.length > 40) return { msg: at + '的型号名称最多 40 个字' };
+    if (!/^\d+(?:\.\d{1,2})?$/.test(priceRaw)) return { msg: at + '的销售价不正确（元，最多两位小数）' };
+    if (stockRaw !== '' && !/^\d{1,6}$/.test(stockRaw)) return { msg: at + '的库存不正确' };
+    if (weightRaw !== '' && !/^\d{1,3}(?:\.\d{1,3})?$/.test(weightRaw)) return { msg: at + '的重量不正确（kg，最多三位小数）' };
+    out.push({
+      id: s.id || '',
+      name,
+      price: parseFloat(priceRaw),
+      stock: stockRaw === '' ? 0 : parseInt(stockRaw, 10),
+      weight: weightRaw === '' ? '' : parseFloat(weightRaw)
+    });
+  }
+  return { specs: out };
+}
+
 function resetForm() {
   S.editingId = null;
   S.images = [];
+  S.specs = [];
+  renderSpecs();
   $('formTitle').textContent = '基本信息';
   $('newMenuText').textContent = '新建商品';
   ['fName', 'fSku', 'fPrice', 'fOld', 'fWeight', 'fTags', 'fDesc'].forEach(id => $(id).value = '');
@@ -530,6 +592,14 @@ function editGoods(id) {
   $('fStock').value = g.stock;
   $('fSales').value = g.sales || 0;
   $('fWeight').value = g.weight === '' || g.weight == null ? '' : g.weight;
+  S.specs = (Array.isArray(g.specs) ? g.specs : []).map(s => ({
+    id: s.id || '',
+    name: s.name || '',
+    price: s.price === '' || s.price == null ? '' : s.price,
+    stock: s.stock == null ? '' : s.stock,
+    weight: s.weight === '' || s.weight == null ? '' : s.weight
+  }));
+  renderSpecs();
   $('fTags').value = (g.tags || []).join(',');
   $('fDesc').value = g.desc || '';
   $('fSwOn').classList.toggle('on', g.on !== false);
@@ -545,6 +615,10 @@ function detailGoods(id) {
   dialog('商品详情 · ' + g.id,
     g.name + '\n分类：' + catName(g.cat) + '　售价：¥' + money(g.price) +
     '\n重量：' + (g.weight === '' || g.weight == null ? '默认（跟随站点设置）' : weightText(g.weight) + ' / 件') +
+    '\n型号：' + (Array.isArray(g.specs) && g.specs.length
+      ? g.specs.map(s => s.name + '（¥' + money(s.price) + '／库存 ' + (s.stock || 0) +
+        (s.weight === '' || s.weight == null ? '' : '／' + weightText(s.weight)) + '）').join('\n　　　')
+      : '单规格') +
     '\n库存：' + g.stock + '　销量：' + (g.sales || 0) + '　状态：' + (g.on !== false ? '在售' : '已下架') +
     '\n商品图：' + (Array.isArray(g.imageList) ? g.imageList.length : (g.image ? 1 : 0)) + ' 张（第 1 张为主图）' +
     '\n标签：' + (g.tags || []).join('、') + '　描述：' + (g.desc || '（无）'));
@@ -579,21 +653,31 @@ function saveGoods(forceOn) {
   const cat = $('fCat').value;
   const price = parseFloat($('fPrice').value);
   const stock = parseInt($('fStock').value, 10);
+  const sp = specPayload();
+  if (sp.msg) { toast(sp.msg); return; }
+  const specs = sp.specs || [];
   if (!name) { toast('请填写商品名称'); $('fName').focus(); return; }
   if (!cat) { toast('请选择商品分类'); return; }
-  if (!(price >= 0)) { toast('请填写正确的销售价'); return; }
-  if (!(stock >= 0)) { toast('请填写正确的库存'); return; }
+  // 有型号时售价与库存由型号决定，商品上的售价/库存只作为「起售价 / 合计库存」展示
+  if (!specs.length && !(price >= 0)) { toast('请填写正确的销售价'); return; }
+  if (!specs.length && !(stock >= 0)) { toast('请填写正确的库存'); return; }
 
   const on = forceOn ? true : $('fSwOn').classList.contains('on');
   const hot = $('fSwRec').classList.contains('on');
   const weightRaw = $('fWeight').value.trim();
   if (weightRaw !== '' && !/^\d{1,3}(?:\.\d{1,3})?$/.test(weightRaw)) { toast('请填写正确的重量（kg，最多三位小数）'); $('fWeight').focus(); return; }
   const weight = weightRaw === '' ? '' : parseFloat(weightRaw);
+  // 有型号时：商品售价取型号最低价，库存取型号合计（服务端会再算一遍，这里让本地/MOCK 保持一致）
+  const specMin = specs.length ? specs.reduce((m, s) => Math.min(m, s.price), Infinity) : null;
+  const specStock = specs.length ? specs.reduce((n, s) => n + (Number(s.stock) || 0), 0) : null;
   const payload = {
-    name, cat, price,
+    name, cat,
+    price: specs.length ? specMin : price,
+    stock: specs.length ? specStock : stock,
+    specs: specs.map((s, i) => ({ id: s.id || ('S' + (i + 1)), name: s.name, price: s.price, stock: s.stock, weight: s.weight })),
     old: $('fOld').value ? parseFloat($('fOld').value) : '',
     weight,
-    stock, sales: parseInt($('fSales').value, 10) || 0,
+    sales: parseInt($('fSales').value, 10) || 0,
     tags: $('fTags').value.split(/[,，]/).map(s => s.trim()).filter(Boolean),
     desc: $('fDesc').value.trim(),
     image: S.images[0] || '', imageList: S.images.slice(),
@@ -777,7 +861,7 @@ function renderOrders() {
       (o.remindAt ? '<div class="cell-sub" style="color:#C77700">⏰ 提醒发货 ' + esc(String(o.remindAt).slice(5, 16)) +
         (Number(o.remindCount) > 1 ? '（' + Number(o.remindCount) + ' 次）' : '') + '</div>' : '') +
       '</td>' +
-      '<td><div class="gcell"><span class="th">' + esc(it.em || '📦') + '</span><div><div class="nm">' + esc(it.name) + ' ×' + it.count +
+      '<td><div class="gcell"><span class="th">' + esc(it.em || '📦') + '</span><div><div class="nm">' + esc(it.name) + (it.specName ? ' · ' + esc(it.specName) : '') + ' ×' + it.count +
       (extra > 0 ? '</div><div class="id">另 ' + extra + ' 件商品' : '') + '</div></div></div></td>' +
       '<td>' + esc(o.address ? o.address.name : '—') + '<div class="cell-sub">' + esc(o.address ? o.address.phone : '') + '</div>' +
       (o.delivery === 'pickup' ? '<div class="cell-sub" style="color:#2F6FED">🏬 到店自提</div>' : '') + '</td>' +
@@ -800,7 +884,7 @@ function setOrdTab(k) { S.oTab = k; S.oPage = 1; renderOrders(); }
 function detailOrder(id) {
   const o = S.orders.find(x => x.id === id);
   if (!o) return;
-  const items = (o.items || []).map(i => '　· ' + i.name + ' ×' + i.count + '（¥' + money(i.price) + '）').join('\n');
+  const items = (o.items || []).map(i => '　· ' + i.name + (i.specName ? ' · ' + i.specName : '') + ' ×' + i.count + '（¥' + money(i.price) + '）').join('\n');
   const discount = Number(o.discount) || 0;
   const subtotal = Math.max(0, Number(o.total || 0) - Number(o.fee || 0) + discount);
   const sh = o.shipping || {};
@@ -1976,6 +2060,7 @@ function boot() {
   $('btnNewGoods').onclick = () => { resetForm(); go('new'); };
   $('btnSave').onclick = () => saveGoods(true);
   $('btnSave2').onclick = () => saveGoods(false);
+  $('btnAddSpec').onclick = addSpec;
   $('btnCancel').onclick = () => { S.editingId = null; resetForm(); go('goods'); };
   $('fSwOn').onclick = function () { this.classList.toggle('on'); $('fOnText').textContent = this.classList.contains('on') ? '已开启' : '已关闭'; };
   $('fSwRec').onclick = function () { this.classList.toggle('on'); $('fRecText').textContent = this.classList.contains('on') ? '已开启' : '已关闭'; };
@@ -2051,6 +2136,7 @@ function boot() {
 
 window.Admin = {
   go, editGoods, detailGoods, removeGoods, toggleGoods, rmImg, moveImg, previewImg,
+  addSpec, rmSpec, specEdit,
   editCat, removeCat, toggleCat, newCat,
   setOrdTab, detailOrder, closeOrder, shipOrder, refundOrder, exportCsv, toastMsg: toast, toggleOffline, payQuery,
   loadFlows, flowPage, exportFlows,

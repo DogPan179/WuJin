@@ -9,6 +9,7 @@ Page({
     id: '',
     loading: true,
     g: null,
+    stockText: '',
     heroImages: [],
     heroIndex: 0,
     priceText: '',
@@ -16,6 +17,11 @@ Page({
     paramRows: [],
     weightText: '',
     totalWeightText: '',
+    // 商品规格（型号）：每个型号单独价格 / 库存 / 重量，选中后价格、库存、重量都以型号为准
+    specs: [],
+    specId: '',
+    specName: '',
+    specCount: 0,
     favorited: false,
     favBusy: false,
     rating: '0.0',
@@ -40,8 +46,8 @@ Page({
     const patch = { s: site.snapshot() };
     if (this.data.g) {
       patch.paramRows = this.rowsFor(this.data.g);
-      patch.weightText = this.goodsWeightText(this.data.g);
-      patch.totalWeightText = this.goodsTotalWeightText(this.data.g, this.data.qty);
+      patch.weightText = this.goodsWeightText(this.selected());
+      patch.totalWeightText = this.goodsTotalWeightText(this.selected(), this.data.qty);
     }
     this.setData(patch);
   },
@@ -61,20 +67,28 @@ Page({
       const cats = res[1] || [];
       const c = cats.find(x => x.key === g.cat) || {};
       g.catName = c.name || g.cat;
+      // 有规格时默认选第一个（最便宜的那个），价格 / 库存 / 重量都跟着型号走
+      const specs = (Array.isArray(g.specs) ? g.specs : []).map(s => Object.assign({}, s));
+      const first = specs.length ? specs[0] : null;
       this.setData({
         loading: false,
         g,
+        specs,
+        specId: first ? first.id : '',
+        specName: first ? first.name : '',
+        specCount: specs.length,
         heroImages: (g.images && g.images.length) ? g.images.slice() : (g.image ? [api.imageUrl(g.image)] : []),
         heroIndex: 0,
-        priceText: money(g.price),
+        priceText: money(first ? first.price : g.price),
         oldText: g.old ? money(g.old) : '',
         paramRows: this.rowsFor(g),
-        weightText: this.goodsWeightText(g),
-        totalWeightText: this.goodsTotalWeightText(g, 1),
+        stockText: this.stockTextOf(first || g),
+        weightText: this.goodsWeightText(first || g),
+        totalWeightText: this.goodsTotalWeightText(first || g, 1),
         favorited: g.favorited === true,
         rating: (Number(g.rating) || 0).toFixed(1),
         reviewCount: Number(g.reviewCount) || 0,
-        soldOut: !(g.stock > 0),
+        soldOut: !((first ? first.stock : g.stock) > 0),
         qty: 1
       });
       this.loadReviews();
@@ -132,18 +146,65 @@ Page({
     wx.previewImage({ current: urls[Number(e.currentTarget.dataset.i) || 0], urls });
   },
 
+  // 当前选中的规格；不分规格的商品返回 null
+  selected() {
+    const id = this.data.specId;
+    if (!id) return null;
+    return (this.data.specs || []).find(s => s.id === id) || null;
+  },
+  // 选中型号的价格（分）：型号自带价格优先，老数据回落到商品价
+  unitPrice() {
+    const spec = this.selected();
+    const raw = spec ? spec.price : (this.data.g && this.data.g.price);
+    return Math.round((Number(raw) || 0) * 100);
+  },
+  // 选中型号的可售数量：型号单独管库存，不分规格时用商品库存
+  stockOf() {
+    const spec = this.selected();
+    const raw = spec ? spec.stock : (this.data.g && this.data.g.stock);
+    return Math.max(0, Math.min(999, Number(raw) || 0));
+  },
+  stockTextOf(target) {
+    const n = Math.max(0, Number(target && target.stock) || 0);
+    return n > 0 ? '充足 · ' + n + ' 件' : '暂时缺货';
+  },
+  // 选中规格：价格 / 库存 / 重量 / 数量上限都切到该型号
+  chooseSpec(e) {
+    const id = String(e.currentTarget.dataset.id || '');
+    const spec = (this.data.specs || []).find(s => s.id === id);
+    if (!spec || id === this.data.specId) return;
+    const stock = Math.max(0, Math.min(999, Number(spec.stock) || 0));
+    const qty = Math.max(1, Math.min(stock || 1, Number(this.data.qty) || 1));
+    this.setData({
+      specId: id,
+      specName: spec.name,
+      priceText: money(spec.price),
+      stockText: this.stockTextOf(spec),
+      weightText: this.goodsWeightText(spec),
+      totalWeightText: this.goodsTotalWeightText(spec, qty),
+      soldOut: !(stock > 0),
+      qty
+    });
+  },
+
+  // 单件重量（kg）：传进来的型号 / 商品自填重量 > 商品本身 > 后台「默认单件重量」
+  unitWeightOf(target) {
+    const pick = t => (t && t.weight !== '' && t.weight != null ? Number(t.weight) : NaN);
+    let kg = pick(target);
+    if (!Number.isFinite(kg)) kg = pick(this.data.g);
+    if (!Number.isFinite(kg)) {
+      const def = Number(site.get('shipping.defaultWeight'));
+      kg = Number.isFinite(def) && def > 0 ? def : 1;
+    }
+    return kg;
+  },
   // 商品重量展示：商品自填重量优先，未填写时跟随后台「默认单件重量」
   goodsWeightText(g) {
-    const own = g && g.weight !== '' && g.weight != null ? Number(g.weight) : NaN;
-    const def = Number(site.get('shipping.defaultWeight'));
-    const kg = Number.isFinite(own) ? own : (Number.isFinite(def) && def > 0 ? def : 1);
-    return (Math.round(kg * 1000) / 1000) + ' kg';
+    return (Math.round(this.unitWeightOf(g) * 1000) / 1000) + ' kg';
   },
   // 按当前选择的数量算合计重量：重量计费时买家能直接看到这一单有多重
   goodsTotalWeightText(g, count) {
-    const own = g && g.weight !== '' && g.weight != null ? Number(g.weight) : NaN;
-    const def = Number(site.get('shipping.defaultWeight'));
-    const one = Number.isFinite(own) ? own : (Number.isFinite(def) && def > 0 ? def : 1);
+    const one = this.unitWeightOf(g);
     const n = Math.max(1, Math.min(999, Number(count) || 1));
     return (Math.round(one * n * 1000) / 1000) + ' kg';
   },
@@ -158,11 +219,9 @@ Page({
     ];
   },
 
-  // 详情页数量增减：1 – min(库存, 999)
+  // 详情页数量增减：1 – min(库存, 999)，有规格时按选中型号的库存
   maxQty() {
-    const g = this.data.g;
-    const stock = Math.max(0, Math.min(999, Number(g && g.stock) || 0));
-    return stock || 1;
+    return this.stockOf() || 1;
   },
   stepQty(e) {
     const step = Number(e.currentTarget.dataset.step) || 0;
@@ -173,36 +232,47 @@ Page({
       if (step > 0) wx.showToast({ title: '已达库存上限', icon: 'none' });
       return;
     }
-    this.setData({ qty: next, totalWeightText: this.goodsTotalWeightText(g, next) });
+    this.setData({ qty: next, totalWeightText: this.goodsTotalWeightText(this.selected() || g, next) });
   },
 
-  // 加购 / 立即购买时带上商品快照（重量用于按重量计费）
+  // 加购 / 立即购买时带上快照（型号、价格、库存、重量都以选中型号为准）
   cartItem(g, count) {
+    const spec = this.selected();
+    const src = spec || g;
     return {
-      id: g.id, name: g.name, price: g.price, count, checked: true,
-      em: g.em, bg: g.bg, image: g.image || '', stock: g.stock,
-      weight: g.weight === '' || g.weight == null ? '' : Number(g.weight)
+      id: g.id, name: g.name, count, checked: true,
+      em: g.em, bg: g.bg, image: g.image || '',
+      specId: spec ? spec.id : '',
+      specName: spec ? spec.name : '',
+      price: Number(src.price), stock: Math.max(0, Number(src.stock) || 0),
+      weight: src.weight === '' || src.weight == null ? '' : Number(src.weight)
     };
   },
 
   addToCart() {
     const g = this.data.g;
     if (!g) return;
-    if (g.stock <= 0) { wx.showToast({ title: '暂时缺货', icon: 'none' }); return; }
+    if (this.data.soldOut || this.stockOf() <= 0) { wx.showToast({ title: '暂时缺货', icon: 'none' }); return; }
     const app = getApp();
-    const add = Math.max(1, Math.min(this.maxQty(), Number(this.data.qty) || 1));
-    const it = app.globalData.cart.find(x => x.id === g.id);
-    if (it) it.count = Math.min(this.maxQty(), (Number(it.count) || 0) + add);
-    else app.globalData.cart.push(this.cartItem(g, add));
+    const item = this.cartItem(g, Math.max(1, Math.min(this.maxQty(), Number(this.data.qty) || 1)));
+    // 同一商品不同型号在购物车里是两行，合并时按「商品 + 型号」找
+    const it = app.globalData.cart.find(x => x.id === item.id && String(x.specId || '') === String(item.specId || ''));
+    if (it) {
+      it.count = Math.min(this.maxQty(), (Number(it.count) || 0) + item.count);
+      it.price = item.price;
+      it.stock = item.stock;
+      it.specName = item.specName;
+    } else {
+      app.globalData.cart.push(item);
+    }
     app.saveCart();
     wx.showToast({ title: '已加入购物车', icon: 'success' });
   },
 
   buyNow() {
     const g = this.data.g;
-    if (!g || g.stock <= 0) return;
-    const count = Math.max(1, Math.min(this.maxQty(), Number(this.data.qty) || 1));
-    const item = this.cartItem(g, count);
+    if (!g || this.data.soldOut || this.stockOf() <= 0) return;
+    const item = this.cartItem(g, Math.max(1, Math.min(this.maxQty(), Number(this.data.qty) || 1)));
     delete item.checked;
     wx.setStorageSync('settle', { type: 'buyNow', items: [item] });
     wx.navigateTo({ url: '/pages/checkout/checkout' });

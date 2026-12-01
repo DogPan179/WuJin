@@ -66,7 +66,10 @@ Page({
           discountText: discount > 0 ? money(discount) : '',
           statusText: site.get('status.' + o.status) || api.STATUS_TEXT[o.status] || o.status,
           count: (o.items || []).reduce((s, i) => s + i.count, 0),
-          items: (o.items || []).map(i => Object.assign({}, i, { priceText: money(i.price) })),
+          items: (o.items || []).map(i => Object.assign({}, i, {
+            priceText: money(i.price),
+            key: String(i.id) + '|' + String(i.specId || '')
+          })),
           reviewed: o.reviewed === true,
           shippingNo: (o.shipping && o.shipping.no) || '',
           refundable: (o.afterSaleOpen === true || o.refundable === true)
@@ -170,6 +173,8 @@ Page({
     const first = (order.items || [])[0];
     if (!first) return;
     api.getGoodsById(first.id).then(g => {
+      // 有规格的商品没法直接再来一单（原单选的是哪个型号要重新选），跳详情页
+      if (g.specs && g.specs.length) { wx.navigateTo({ url: '/pages/goods-detail/goods-detail?id=' + g.id }); return; }
       const app = getApp();
       const it = app.globalData.cart.find(x => x.id === g.id);
       if (it) it.count += 1;

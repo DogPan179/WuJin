@@ -117,6 +117,19 @@
       </div>
 
       <div class="form-card">
+        <h3>规格型号 <span class="sub">选填 · 一台商品的多个型号各卖各的价</span></h3>
+        <div class="desc">填写后小程序商品页会出现「选择型号」，买家按型号下单；型号的销售价与库存优先于上面的「销售价 / 库存」，重量留空则跟随本商品的单件重量。不填则为单规格商品。</div>
+        <div class="spec-wrap" id="specWrap">
+          <table class="spec-tb">
+            <thead><tr><th style="width:34%">型号名称</th><th style="width:20%">销售价（元）</th><th style="width:18%">库存</th><th style="width:20%">单件重量（kg）</th><th style="width:8%"></th></tr></thead>
+            <tbody id="specBody"></tbody>
+          </table>
+          <div class="hint" id="specHint">还没有型号 · 单规格商品</div>
+        </div>
+        <button class="btn gh" style="height:34px;padding:0 16px;margin-top:10px" id="btnAddSpec">＋ 添加型号</button>
+      </div>
+
+      <div class="form-card">
         <h3>商品图片 <b style="color:#E5484D;font-weight:400">*</b></h3>
         <div class="desc">第 1 张为主图，全部图片按顺序展示在小程序商品详情顶部轮播 · JPG/PNG ≤ 2MB，建议 800×800，最多 12 张 · 鼠标悬停缩略图可 ◀ ▶ 调整顺序、点击图片预览</div>
         <div class="uploader" id="upArea">

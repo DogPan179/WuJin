@@ -67,7 +67,8 @@ Page({
   render(o) {
     const items = (o.items || []).map(i => Object.assign({}, i, {
       priceText: money(i.price),
-      subText: money(Number(i.price) * Number(i.count || 0))
+      subText: money(Number(i.price) * Number(i.count || 0)),
+      key: String(i.id) + '|' + String(i.specId || '')
     }));
     const fee = Number(o.fee) || 0;
     const discount = Number(o.discount) || 0;
@@ -225,6 +226,8 @@ Page({
     const first = ((this.data.order && this.data.order.items) || [])[0];
     if (!first) return;
     api.getGoodsById(first.id).then(g => {
+      // 有规格的商品没法直接再来一单（原单选的是哪个型号要重新选），跳详情页
+      if (g.specs && g.specs.length) { wx.navigateTo({ url: '/pages/goods-detail/goods-detail?id=' + g.id }); return; }
       const app = getApp();
       const it = app.globalData.cart.find(x => x.id === g.id);
       if (it) it.count += 1;

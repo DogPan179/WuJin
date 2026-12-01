@@ -2,7 +2,7 @@
   <block wx:if="{{items.length}}">
     <view class="store-row">🏪 {{s.cartStore}} <text class="arr">›</text></view>
 
-    <view class="cart-item" wx:for="{{items}}" wx:key="id">
+    <view class="cart-item" wx:for="{{items}}" wx:key="key">
       <view class="ck {{item.checked ? 'on' : ''}}" data-i="{{index}}" bindtap="toggleItem">{{item.checked ? '✓' : ''}}</view>
       <view class="thumb th" style="background:{{item.bg}}">
         <image wx:if="{{item.image}}" src="{{item.image}}" mode="aspectFill"></image>
@@ -10,6 +10,7 @@
       </view>
       <view class="bd">
         <view class="nm">{{item.name}}</view>
+        <text class="sp" wx:if="{{item.specName}}">型号 {{item.specName}}</text>
         <text class="sp">编号 {{item.id}} · 库存 {{item.stock}}</text>
         <view class="row2">
           <view class="price"><text class="y">¥</text><text class="n">{{item.priceText}}</text></view>

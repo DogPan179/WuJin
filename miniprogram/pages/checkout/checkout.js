@@ -129,8 +129,12 @@ Page({
     } else {
       items = getApp().globalData.cart.filter(i => i.checked).map(i => Object.assign({}, i));
     }
-    // 运费整单只收一次（按整单总重量计算），不再按商品累加
-    items = items.map(i => Object.assign({}, i, { priceText: money(i.price) }));
+    // 运费整单只收一次（按整单总重量计算），不再按商品累加；
+    // 同一商品的不同型号是两行，唯一键是「商品 id + 型号 id」
+    items = items.map(i => Object.assign({}, i, {
+      priceText: money(i.price),
+      key: String(i.id) + '|' + String(i.specId || '')
+    }));
     const sub = items.reduce((s, i) => s + i.price * i.count, 0);
     this._sub = Math.round(sub * 100) / 100;
     this.setData({
@@ -181,16 +185,17 @@ Page({
 
   // 把结算页改过的数量写回数据源（立即购买写 settle，购物车写 globalData.cart）
   syncSettle(items) {
-    const counts = new Map(items.map(i => [i.id, i.count]));
+    const keyOf = i => String(i.id) + '|' + String(i.specId || '');
+    const counts = new Map(items.map(i => [keyOf(i), i.count]));
     const settle = wx.getStorageSync('settle');
     if (settle && settle.type === 'buyNow') {
-      const next = (settle.items || []).map(i => counts.has(i.id) ? Object.assign({}, i, { count: counts.get(i.id) }) : i);
+      const next = (settle.items || []).map(i => counts.has(keyOf(i)) ? Object.assign({}, i, { count: counts.get(keyOf(i)) }) : i);
       wx.setStorageSync('settle', Object.assign({}, settle, { items: next }));
       return;
     }
     const app = getApp();
     const cart = app.globalData.cart || [];
-    cart.forEach(i => { if (counts.has(i.id)) i.count = counts.get(i.id); });
+    cart.forEach(i => { if (counts.has(keyOf(i))) i.count = counts.get(keyOf(i)); });
     if (typeof app.saveCart === 'function') app.saveCart();
   },
 
@@ -375,7 +380,10 @@ Page({
 
     this.setData({ submitting: true });
     const payload = {
-      items: items.map(i => ({ id: i.id, name: i.name, price: i.price, count: i.count, em: i.em, bg: i.bg, image: i.image || '' })),
+      items: items.map(i => ({
+        id: i.id, name: i.name, price: i.price, count: i.count, em: i.em, bg: i.bg, image: i.image || '',
+        specId: i.specId || ''
+      })),
       fee, total: Number(total), remark,
       // 自提不需要快递地址，服务端会按「到店自提」记账
       delivery: pickup ? 'pickup' : 'express',

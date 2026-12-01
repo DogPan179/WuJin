@@ -108,6 +108,18 @@ select.inp{padding-right:8px;color:var(--t2)}
 textarea{border:1px solid #DFE3E8;border-radius:8px;padding:10px 12px;font-size:13px;font-family:inherit;min-height:86px;resize:vertical;outline:none;width:100%}
 textarea:focus{border-color:var(--brand)}
 .hint{font-size:11px;color:var(--t3);margin-top:8px}
+/* 商品规格型号编辑（商品表单内） */
+.spec-wrap{display:block;margin-top:12px;overflow-x:auto}
+.spec-tb{width:100%;border-collapse:collapse}
+.spec-tb th{font-size:12px;color:var(--t3);font-weight:400;text-align:left;padding:0 8px 8px}
+.spec-tb td{padding:0 8px 8px 0;vertical-align:middle}
+.spec-tb td:last-child{padding-right:0}
+.spec-tb .inp{width:100%;height:34px}
+.spec-tb .sx{width:28px;height:28px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--t3);font-size:13px;cursor:pointer;line-height:1}
+.spec-tb .sx:hover{border-color:var(--red);color:var(--red)}
+.spec-tb tr.off .inp{opacity:.55}
+.spec-sum{font-size:12px;color:var(--t2);margin-top:2px}
+.spec-sum b{color:var(--red);font-weight:600}
 .uploader{display:flex;gap:12px;flex-wrap:wrap;margin-top:6px}
 .uth{width:96px;height:96px;border-radius:10px;position:relative;display:flex;align-items:center;justify-content:center;font-size:38px;background:#F2F4F7;overflow:visible}
 .uth img{width:100%;height:100%;object-fit:cover;border-radius:10px}

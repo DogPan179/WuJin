@@ -15,13 +15,14 @@
       <text class="st {{item.status}}">{{item.statusText}}</text>
       <text class="go">详情 ›</text>
     </view>
-    <view class="oi" wx:for="{{item.items}}" wx:for-item="gi" wx:key="id">
+    <view class="oi" wx:for="{{item.items}}" wx:for-item="gi" wx:key="key">
       <view class="thumb th" style="background:{{gi.bg}}">
         <image wx:if="{{gi.image}}" src="{{gi.image}}" mode="aspectFill"></image>
         <text wx:else class="em">{{gi.em}}</text>
       </view>
       <view class="bd">
         <view class="nm">{{gi.name}}</view>
+        <view class="sp" wx:if="{{gi.specName}}">型号 {{gi.specName}}</view>
         <view class="sp">编号 {{gi.id}}</view>
       </view>
       <view class="pr">¥{{gi.priceText}}<text>×{{gi.count}}</text></view>

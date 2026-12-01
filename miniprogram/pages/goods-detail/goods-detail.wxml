@@ -25,6 +25,22 @@
     <text class="sold">已售 {{g.sales}}</text>
   </view>
 
+  <!-- 规格（型号）：每个型号单独价格，选中后价格 / 库存 / 重量都跟着切 -->
+  <view class="spec-card" wx:if="{{specCount}}">
+    <view class="spec-hd">
+      <text class="spec-t">选择型号</text>
+      <text class="spec-n">{{specCount}} 种可选</text>
+    </view>
+    <view class="spec-list">
+      <view class="spec-i {{specId === item.id ? 'on' : ''}}" wx:for="{{specs}}" wx:key="id"
+            data-id="{{item.id}}" bindtap="chooseSpec">
+        <text class="spec-nm">{{item.name}}</text>
+        <text class="spec-pr">¥{{item.price}}</text>
+        <text class="spec-st" wx:if="{{item.stock <= 0}}">缺货</text>
+      </view>
+    </view>
+  </view>
+
   <view class="title-bar">
     <view class="h2">{{g.name}}</view>
     <view class="rate-row">
@@ -44,7 +60,7 @@
   <view class="cell"><text class="k">编号</text><text class="v">{{g.id}}</text></view>
   <view class="cell">
     <text class="k">库存</text>
-    <text class="v {{soldOut ? 'red' : ''}}">{{soldOut ? '暂时缺货' : '充足 · ' + g.stock + ' 件'}}</text>
+    <text class="v {{soldOut ? 'red' : ''}}">{{stockText}}</text>
   </view>
   <view class="cell">
     <text class="k">重量</text>

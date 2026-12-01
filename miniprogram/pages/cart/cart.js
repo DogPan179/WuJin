@@ -24,11 +24,19 @@ Page({
       cart.forEach(it => {
         const g = map.get(it.id);
         if (!g) { changed = true; return; }
-        const price = Number(g.price);
-        const stock = Number(g.stock) || 0;
-        if (it.price !== price || it.stock !== stock || it.name !== g.name) {
+        // 有规格的商品：价格 / 库存跟着型号走，型号被删掉就把这行移除
+        const specs = Array.isArray(g.specs) ? g.specs : [];
+        const spec = it.specId ? specs.find(s => s.id === it.specId) : null;
+        if (specs.length && !spec) { changed = true; return; }
+        const src = spec || g;
+        const price = Number(src.price);
+        const stock = Number(src.stock) || 0;
+        const specName = spec ? spec.name : '';
+        const weight = src.weight === '' || src.weight == null ? '' : Number(src.weight);
+        if (it.price !== price || it.stock !== stock || it.name !== g.name
+          || String(it.specName || '') !== specName || it.weight !== weight) {
           next.push(Object.assign({}, it, {
-            name: g.name, price, stock, em: g.em, bg: g.bg, image: g.image || '',
+            name: g.name, price, stock, em: g.em, bg: g.bg, image: g.image || '', specName, weight,
             count: Math.max(1, Math.min(it.count, Math.max(stock, 1)))
           }));
           changed = true;
@@ -61,7 +69,11 @@ Page({
     const app = getApp();
     app.saveCart();
     const cart = app.globalData.cart;
-    const items = cart.map(i => Object.assign({}, i, { priceText: money(i.price) }));
+    // 同一商品的不同型号是两行，wx:key 用「商品 + 型号」
+    const items = cart.map(i => Object.assign({}, i, {
+      priceText: money(i.price),
+      key: String(i.id) + '|' + String(i.specId || '')
+    }));
     const checked = cart.filter(i => i.checked);
     const total = checked.reduce((s, i) => s + i.price * i.count, 0);
     this.setData({

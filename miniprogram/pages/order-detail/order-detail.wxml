@@ -27,13 +27,14 @@
 
     <view class="card">
       <view class="ctitle">🏪 {{s.ordersStore}}</view>
-      <view class="oi" wx:for="{{order.items}}" wx:key="id">
+      <view class="oi" wx:for="{{order.items}}" wx:key="key">
         <view class="thumb th" style="background:{{item.bg}}">
           <image wx:if="{{item.image}}" src="{{item.image}}" mode="aspectFill"></image>
           <text wx:else class="em">{{item.em}}</text>
         </view>
         <view class="bd">
           <view class="nm">{{item.name}}</view>
+          <view class="sp" wx:if="{{item.specName}}">型号 {{item.specName}}</view>
           <view class="sp">编号 {{item.id}}</view>
         </view>
         <view class="pr">¥{{item.priceText}}<text>×{{item.count}}</text></view>

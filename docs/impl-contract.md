@@ -64,6 +64,10 @@ order.reviewed   // 布尔，派生：该订单已评价
 
 ### 商品与评价
 - 商品投影（`GET /api/goods`、`GET /api/goods/:id`、收藏/评价里的 `goods`）含 `weight`：单件重量（kg），`''` 表示跟随站点 `shipping.defaultWeight`
+- **规格型号**：`goods.specs` 是型号数组（最多 60 项，`[]` = 单规格老商品），每项 `{ id, name, price, stock, weight }`（`name` ≤40 字、`price` 元、`stock` 整数件、`weight` kg 或空串跟随商品单件重量）。
+  有型号时商品投影的 `price` 是型号最低价、`stock` 是型号库存合计（列表页展示口径），**下单必须带 `specId`**：价格 / 库存 / 重量都以所选型号为准，缺 `specId` 返回 400「请选择商品型号」。
+  订单行追加 `specId`、`specName`（不拼进 `name`，微信支付 `goods_detail` 与账单描述保持商品名）。
+  后台「新建/编辑商品 → 规格型号」逐行维护型号（型号名/销售价/库存/重量），保存时服务端按型号重算商品售价与库存。
 - **商品图集**：`goods.imageList` 是商品图的有序数组（最多 12 张，**第 1 张为主图**），商品投影同时输出 `image: imageList[0] || ''`（兼容老字段）与 `imageList`；服务端保存时把 `image` 与提交的 `imageList` 合并去重、按提交顺序截断到 12 张（`image` 为空时取第一张图）。后台「商品 → 商品图」支持多选上传、◀ ▶ 调序、设为主图、删除、点击预览；小程序商品详情顶部按顺序轮播，多图时显示指示点与「当前/总数」角标，点击图片调用 `wx.previewImage` 放大
 - `GET /api/goods/:id` 追加字段：`rating`（平均分，1 位小数，无评价为 0）、`reviewCount`、`favorited`（带 token 时）
 - `GET /api/goods/:id/reviews?page=1&size=10` →
@@ -86,7 +90,7 @@ order.reviewed   // 布尔，派生：该订单已评价
   计算 `discount`（`amount` 型直接减，`percent` 型按 `subtotal * percent / 100` 向下取两位小数；折扣不超过商品小计），
   订单 `total = subtotal + fee - discount`（不低于 0.01 元）；成功后把 userCoupon 置 `used` 并写 `orderId`。
 - **运费（fee）**：只有一种口径——**按重量（顺丰式首重 + 续重）**，整单只收一次运费，不再有计费方式开关，也没有按件 / 按公里计费。
-  `总重量 = Σ(goods.weight × 数量)`；商品 `weight`（kg，最多三位小数，空串 = 跟随 `shipping.defaultWeight`，默认 1kg）。
+  `总重量 = Σ(单件重量 × 数量)`；单件重量取「所选型号 `spec.weight` > 商品 `weight` > `shipping.defaultWeight`」，均为 kg、最多三位小数。
   `shipping.weightBase`（首重 kg，默认 2）以内只收 `shipping.weightBaseFee`（默认 8 元）；超出首重按 `shipping.weightStep`（续重单位 kg，默认 1）**向上取整**计数，每个单位加 `shipping.weightStepFee`（默认 2 元）；`shipping.maxFee > 0` 时封顶（0 = 不封顶）。
   商品详情页显示单件重量（未填时展示 `shipping.defaultWeight`）。订单落 `feeMode: 'weight'`、`totalWeightKg`（整单总重，保留三位小数）。
   小程序端同口径实现在 `miniprogram/utils/shipping.js` 的 `weightFeeCents()`。
