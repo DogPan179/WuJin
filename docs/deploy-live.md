@@ -60,6 +60,9 @@
 
 `cli.bat preview` 编译成功，包体 TOTAL 231.3 KB（236878 B）；`cli.bat open` 已打开项目窗口，并用 `miniprogram-automator` 连 `ws://[::1]:9420` 在模拟器实测结算页：数量 −/＋ 步进器正常（`WJ-0009` 12.50 元/件，＋1 件 → 小计 37.50、运费 8、合计 45.50；连点两次 − 回到 1 件 → 小计 12.50、合计 20.50），`settle` 存储同步写回。**尚未 `cli.bat upload`**，需上传后在公众平台提审；提审前 `miniprogram/utils/legal.js` 的 `META.operator`/`contactEmail` 占位符仍必须替换。
 
+
+复核重发（2026-12-01 09:35 CST）：按用户要求再走一遍完整发布流程，发布包时间戳 `20261201-0945`，来源仍是 `HEAD`（`eedd138`，文档提交不影响服务端文件）。安装前先比对了 8 个文件与本地 blob（统一 CRLF→LF 后逐字节比较）**全部相同**，因此本次是内容等价的重发而非升级；安装后 `sha256sum` 仍与上表 8 个值一致（`MISMATCH: none`），重启后 `ActiveEnterTimestamp=Tue 2026-12-01 09:35:17 CST`、`NRestarts=0`，内网 `/api/ping` `{"mode":"real","mock":false}`、`/api/site` 200、`/admin/` 401、公网 `https://zxwjddgj.work/api/ping` 200，journal 仅 `[WuJin Mall] Listening on 127.0.0.1:3000`。本次备份 `state-20261201-0945.tar.gz`/`app-20261201-0945.tar.gz`/`wujin.env-20261201-0945`，临时目录 `/tmp/wujin-release-20261201-0945` 已删除。
+
 回滚：`tar -xzf /var/backups/wujin/app-20261201-0845.tar.gz -C /opt/wujin/app && systemctl restart wujin`。
 
 ## 2026-11-30 发布（商品实物图 + 按公里计费上线）
