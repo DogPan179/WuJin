@@ -14,6 +14,7 @@ Page({
     priceText: '',
     oldText: '',
     paramRows: [],
+    weightText: '',
     favorited: false,
     favBusy: false,
     rating: '0.0',
@@ -36,7 +37,10 @@ Page({
   // 应用商家后台配置的文案与图片
   applySite() {
     const patch = { s: site.snapshot() };
-    if (this.data.g) patch.paramRows = this.rowsFor(this.data.g);
+    if (this.data.g) {
+      patch.paramRows = this.rowsFor(this.data.g);
+      patch.weightText = this.goodsWeightText(this.data.g);
+    }
     this.setData(patch);
   },
 
@@ -63,6 +67,7 @@ Page({
         priceText: money(g.price),
         oldText: g.old ? money(g.old) : '',
         paramRows: this.rowsFor(g),
+        weightText: this.goodsWeightText(g),
         favorited: g.favorited === true,
         rating: (Number(g.rating) || 0).toFixed(1),
         reviewCount: Number(g.reviewCount) || 0,
@@ -122,6 +127,14 @@ Page({
     const urls = this.data.heroImages;
     if (!urls.length) return;
     wx.previewImage({ current: urls[Number(e.currentTarget.dataset.i) || 0], urls });
+  },
+
+  // 商品重量展示：商品自填重量优先，未填写时跟随后台「默认单件重量」
+  goodsWeightText(g) {
+    const own = g && g.weight !== '' && g.weight != null ? Number(g.weight) : NaN;
+    const def = Number(site.get('shipping.defaultWeight'));
+    const kg = Number.isFinite(own) ? own : (Number.isFinite(def) && def > 0 ? def : 1);
+    return (Math.round(kg * 1000) / 1000) + ' kg';
   },
 
   rowsFor(g) {

@@ -50,7 +50,7 @@ const DEFAULTS = {
   'checkout.payNote': '微信支付 · 支持零钱与银行卡',
   'checkout.privacyLead': '提交订单前请阅读并同意',
   'checkout.privacyTail': '。我们将仅为订单履约与快递配送使用收货人姓名、手机号与收货地址，不会用于营销或提供给无关第三方。',
-  'shipping.chargeMode': 'goods',
+  'shipping.chargeMode': 'weight',
   'shipping.delivery': 'both',
   'shipping.defaultWeight': '1',
   'shipping.weightBase': '2',

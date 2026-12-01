@@ -81,13 +81,13 @@ const SITE_GROUPS = [
   {
     key: 'shipping', label: '运费设置',
     fields: [
-      { key: 'shipping.chargeMode', label: '计费方式', type: 'select', max: 8, default: 'goods',
+      { key: 'shipping.chargeMode', label: '计费方式', type: 'select', max: 8, default: 'weight',
         options: [
+          { value: 'weight', label: '按重量计费（首重+续重，推荐）' },
           { value: 'goods', label: '按件计费（商品运费）' },
-          { value: 'distance', label: '按公里计费（同城配送）' },
-          { value: 'weight', label: '按重量计费（首重+续重）' }
+          { value: 'distance', label: '按公里计费（同城配送）' }
         ],
-        hint: '按件：沿用每件商品的运费；按公里：按收货点与发货地的距离阶梯收费；按重量：按整单总重量的首重+续重收费' },
+        hint: '默认按重量：商品重量 × 数量累加成整单总重，按首重+续重收费；按件：沿用每件商品的运费；按公里：按收货点与发货地的距离阶梯收费' },
       { key: 'shipping.delivery', label: '配送方式', type: 'select', max: 8, default: 'both',
         options: [
           { value: 'both', label: '快递 + 自提（买家自选）' },

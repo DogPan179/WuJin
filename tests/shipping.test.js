@@ -62,8 +62,10 @@ async function fixture(t, dbSeed) {
 }
 
 test('默认运费：未单独设置运费的订单仍是满 99 包邮、否则 8 元', async t => {
-  const { login, order } = await fixture(t);
+  const { login, order, setSite } = await fixture(t);
   const alice = await login('alice');
+  // 站点默认计费方式已改为按重量，这里显式切回按件计费验证商品级运费
+  assert.equal((await setSite({ 'shipping.chargeMode': 'goods' })).status, 200);
   const small = await order(alice, [{ id: 'WJ-0005', count: 2 }]); // 19.9 × 2 = 39.8
   assert.equal(small.fee, 8);
   assert.equal(small.total, 47.8);
@@ -73,8 +75,9 @@ test('默认运费：未单独设置运费的订单仍是满 99 包邮、否则 
 });
 
 test('后台给单个商品设运费：按商品收费、多件只收一次、多商品累加', async t => {
-  const { login, order, saveGoods, okData } = await fixture(t);
+  const { login, order, saveGoods, okData, setSite } = await fixture(t);
   const alice = await login('alice');
+  assert.equal((await setSite({ 'shipping.chargeMode': 'goods' })).status, 200);
 
   const saved = await saveGoods('WJ-0005', { ship: 2.5 });
   assert.equal(saved.ship, 2.5, '保存后返回该商品运费');
@@ -95,8 +98,9 @@ test('后台给单个商品设运费：按商品收费、多件只收一次、�
 });
 
 test('商品运费可以设为 0（该商品免运费），留空则跟随默认', async t => {
-  const { login, order, saveGoods } = await fixture(t);
+  const { login, order, saveGoods, setSite } = await fixture(t);
   const alice = await login('alice');
+  assert.equal((await setSite({ 'shipping.chargeMode': 'goods' })).status, 200);
   await saveGoods('WJ-0005', { ship: 0 });
   const free = await order(alice, [{ id: 'WJ-0005', count: 2 }]);
   assert.equal(free.fee, 0, '运费 0 的商品不收运费');
@@ -112,6 +116,7 @@ test('站点默认运费与包邮门槛可改：默认运费改为 12 元、门�
   const { login, order, saveGoods, setSite } = await fixture(t);
   const alice = await login('alice');
 
+  assert.equal((await setSite({ 'shipping.chargeMode': 'goods' })).status, 200);
   assert.equal((await setSite({ 'shipping.defaultFee': '12' })).status, 200);
   const raised = await order(alice, [{ id: 'WJ-0007', count: 1 }]); // 15.8
   assert.equal(raised.fee, 12);
@@ -148,8 +153,9 @@ test('老库商品没有运费字段时照常下单，按站点默认运费收�
     delete copy.ship;
     return copy;
   });
-  const { login, order, okData } = await fixture(t, { cats: SEED_CATS, goods: legacyGoods, orders: [], site: {}, seq: 9000 });
+  const { login, order, okData, setSite } = await fixture(t, { cats: SEED_CATS, goods: legacyGoods, orders: [], site: {}, seq: 9000 });
   const alice = await login('alice');
+  assert.equal((await setSite({ 'shipping.chargeMode': 'goods' })).status, 200);
   const legacy = await okData('/api/goods/WJ-0005');
   assert.equal(legacy.ship, '', '老数据对外表现为「跟随默认」');
   const created = await order(alice, [{ id: 'WJ-0005', count: 2 }]);

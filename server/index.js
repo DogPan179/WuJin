@@ -168,7 +168,7 @@ function shippingCfg(db) {
   return {
     fee: fee === null ? 800 : fee,
     freeLine: freeLine === null ? 9900 : freeLine,
-    mode: modeRaw === 'distance' ? 'distance' : modeRaw === 'weight' ? 'weight' : 'goods',
+    mode: modeRaw === 'goods' ? 'goods' : modeRaw === 'distance' ? 'distance' : 'weight',
     // 自提订单不收运费；both 表示买家在结算页自选快递或自提
     delivery: deliveryRaw === 'express' || deliveryRaw === 'pickup' ? deliveryRaw : 'both',
     origin: hasOrigin ? { lng, lat } : null,

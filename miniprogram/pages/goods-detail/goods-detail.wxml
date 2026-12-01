@@ -46,6 +46,7 @@
     <text class="k">库存</text>
     <text class="v {{soldOut ? 'red' : ''}}">{{soldOut ? '暂时缺货' : '充足 · ' + g.stock + ' 件'}}</text>
   </view>
+  <view class="cell"><text class="k">重量</text><text class="v">{{weightText}} / 件</text></view>
   <view class="cell"><text class="k">配送</text><text class="v">{{s.goodsShipNote}}</text></view>
 
   <view class="svc">
