@@ -60,3 +60,14 @@ test('商品详情：默认重量为 0 或非法时按 1kg 兜底', async () => 
   assert.equal(page.goodsWeightText({ weight: '' }), '1 kg');
   assert.equal(page.goodsWeightText({ weight: 2.25 }), '2.25 kg');
 });
+
+test('商品详情：改数量时同步展示合计重量', async () => {
+  const page = await bootDetail({ 'shipping.defaultWeight': '1' }, { ...GOODS, weight: 0.5 });
+  assert.equal(page.goodsTotalWeightText({ weight: 0.5 }, 1), '0.5 kg');
+  assert.equal(page.goodsTotalWeightText({ weight: 0.5 }, 3), '1.5 kg');
+  // 未填重量时按默认单件重量累加
+  assert.equal(page.goodsTotalWeightText({ weight: '' }, 2), '2 kg');
+  // 数量非法时按 1 件兜底，避免出现 0 kg
+  assert.equal(page.goodsTotalWeightText({ weight: 2 }, 0), '2 kg');
+  assert.equal(page.goodsTotalWeightText(null, 2), '2 kg');
+});

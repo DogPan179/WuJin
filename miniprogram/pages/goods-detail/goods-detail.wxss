@@ -19,6 +19,7 @@
 .title-bar .tags { display: flex; gap: 10rpx; margin-top: 18rpx; flex-wrap: wrap; }
 
 .cell .v.red { color: #E5484D; }
+.cell .v .wt { color: #9AA1AC; }
 .svc { background: #fff; padding: 4rpx 32rpx 28rpx; display: flex; gap: 28rpx; font-size: 22rpx; color: #5A616B; border-top: 2rpx solid #EDEFF2; padding-top: 24rpx; }
 .svc text::before { content: "✓ "; color: #16A34A; font-weight: 700; }
 

@@ -15,6 +15,7 @@ Page({
     oldText: '',
     paramRows: [],
     weightText: '',
+    totalWeightText: '',
     favorited: false,
     favBusy: false,
     rating: '0.0',
@@ -40,6 +41,7 @@ Page({
     if (this.data.g) {
       patch.paramRows = this.rowsFor(this.data.g);
       patch.weightText = this.goodsWeightText(this.data.g);
+      patch.totalWeightText = this.goodsTotalWeightText(this.data.g, this.data.qty);
     }
     this.setData(patch);
   },
@@ -68,6 +70,7 @@ Page({
         oldText: g.old ? money(g.old) : '',
         paramRows: this.rowsFor(g),
         weightText: this.goodsWeightText(g),
+        totalWeightText: this.goodsTotalWeightText(g, 1),
         favorited: g.favorited === true,
         rating: (Number(g.rating) || 0).toFixed(1),
         reviewCount: Number(g.reviewCount) || 0,
@@ -136,6 +139,14 @@ Page({
     const kg = Number.isFinite(own) ? own : (Number.isFinite(def) && def > 0 ? def : 1);
     return (Math.round(kg * 1000) / 1000) + ' kg';
   },
+  // 按当前选择的数量算合计重量：重量计费时买家能直接看到这一单有多重
+  goodsTotalWeightText(g, count) {
+    const own = g && g.weight !== '' && g.weight != null ? Number(g.weight) : NaN;
+    const def = Number(site.get('shipping.defaultWeight'));
+    const one = Number.isFinite(own) ? own : (Number.isFinite(def) && def > 0 ? def : 1);
+    const n = Math.max(1, Math.min(999, Number(count) || 1));
+    return (Math.round(one * n * 1000) / 1000) + ' kg';
+  },
 
   rowsFor(g) {
     return [
@@ -162,7 +173,7 @@ Page({
       if (step > 0) wx.showToast({ title: '已达库存上限', icon: 'none' });
       return;
     }
-    this.setData({ qty: next });
+    this.setData({ qty: next, totalWeightText: this.goodsTotalWeightText(g, next) });
   },
 
   // 加购 / 立即购买时带上商品快照（重量用于按重量计费）
