@@ -770,7 +770,7 @@ function renderOrders() {
       pending: '<button class="lnk o" onclick="Admin.closeOrder(\'' + o.id + '\')">关闭</button>' +
         (o.mode === 'v3' ? '<button class="lnk o" onclick="Admin.payQuery(\'' + o.id + '\')">查单补单</button>' : '') +
         '<button class="lnk" onclick="Admin.detailOrder(\'' + o.id + '\')">详情</button>',
-      paid: '<button class="lnk o" onclick="Admin.shipOrder(\'' + o.id + '\')">发货</button><button class="lnk" onclick="Admin.refundOrder(\'' + o.id + '\')">退款</button><button class="lnk" onclick="Admin.detailOrder(\'' + o.id + '\')">详情</button>',
+      paid: '<button class="lnk o" onclick="Admin.shipOrder(\'' + o.id + '\')">' + (o.delivery === 'pickup' ? '备货完成' : '发货') + '</button><button class="lnk" onclick="Admin.refundOrder(\'' + o.id + '\')">退款</button><button class="lnk" onclick="Admin.detailOrder(\'' + o.id + '\')">详情</button>',
       shipped: '<button class="lnk o" onclick="Admin.logisticsOrder(\'' + o.id + '\')">物流录入</button><button class="lnk" onclick="Admin.refundOrder(\'' + o.id + '\')">退款</button><button class="lnk" onclick="Admin.detailOrder(\'' + o.id + '\')">详情</button>',
       done: '<button class="lnk" onclick="Admin.detailOrder(\'' + o.id + '\')">详情</button><button class="lnk o" onclick="Admin.logisticsOrder(\'' + o.id + '\')">物流录入</button><button class="lnk o" onclick="Admin.refundOrder(\'' + o.id + '\')">退款</button>',
       refunding: '<button class="lnk o" onclick="Admin.refundOrder(\'' + o.id + '\')">处理售后</button><button class="lnk" onclick="Admin.detailOrder(\'' + o.id + '\')">详情</button>',
@@ -785,7 +785,8 @@ function renderOrders() {
       '</td>' +
       '<td><div class="gcell"><span class="th">' + esc(it.em || '📦') + '</span><div><div class="nm">' + esc(it.name) + ' ×' + it.count +
       (extra > 0 ? '</div><div class="id">另 ' + extra + ' 件商品' : '') + '</div></div></div></td>' +
-      '<td>' + esc(o.address ? o.address.name : '—') + '<div class="cell-sub">' + esc(o.address ? o.address.phone : '') + '</div></td>' +
+      '<td>' + esc(o.address ? o.address.name : '—') + '<div class="cell-sub">' + esc(o.address ? o.address.phone : '') + '</div>' +
+      (o.delivery === 'pickup' ? '<div class="cell-sub" style="color:#2F6FED">🏬 到店自提</div>' : '') + '</td>' +
       '<td><b>¥' + money(o.total) + '</b>' +
       (Number(o.discount) > 0 ? '<div class="cell-sub">优惠 -¥' + money(o.discount) + '</div>' : '') +
       (o.couponId ? '<div class="cell-sub">券 ' + esc(o.couponId) + '</div>' : '') +
@@ -817,6 +818,7 @@ function detailOrder(id) {
     '优惠券：' + (o.couponId ? String(o.couponId) + '（抵扣 ¥' + money(discount) + '）' : '未使用'),
     '提醒发货：' + (o.remindAt ? o.remindAt + '（共 ' + (Number(o.remindCount) || 1) + ' 次）' : '买家未提醒'),
     '买家：' + (o.address ? o.address.name + ' ' + o.address.phone : '—'),
+    '配送：' + (o.delivery === 'pickup' ? '到店自提（免运费，无需快递单号）' : '快递配送'),
     '地址：' + (o.address ? o.address.text : '—'),
     '物流：' + (expressNo ? (sh.company || '快递') + ' ' + expressNo + (sh.updatedAt ? '（更新于 ' + sh.updatedAt + '）' : '') : '尚未发货'),
     (sh.traces && sh.traces.length ? '物流轨迹：\n' + sh.traces.map(t => '　' + t.time + '　' + t.text).join('\n') : ''),
@@ -1038,6 +1040,27 @@ function shipOrder(id, keep) {
   const o = S.orders.find(x => x.id === id);
   if (!o) return;
   if (o.status !== 'paid') { toast('仅待发货订单可发货'); return; }
+  // 到店自提没有快递环节：商家备好货直接点「完成」，订单转为已完成
+  if (o.delivery === 'pickup') {
+    dialog('自提订单备货完成', '该订单为「到店自提」，无需填写快递单号。\n确认买家已提货后点「确定」，订单将标记为已完成。', { okText: '确认完成' }).then(done => {
+      if (!done) return;
+      const applyLocal = () => {
+        o.status = 'done';
+        o.doneAt = o.doneAt || nowStr();
+        persist();
+        renderOrders();
+        toast('自提订单已完成');
+      };
+      if (USE_MOCK) { applyLocal(); return; }
+      api('/api/orders/' + encodeURIComponent(id) + '/confirm', {}).then(saved => {
+        if (saved && saved.id) Object.assign(o, saved); else applyLocal();
+        persist();
+        renderOrders();
+        toast('自提订单已完成');
+      }).catch(e => toast('操作失败：' + e.message));
+    });
+    return;
+  }
   const initCompany = keep ? keep.company : ((o.shipping && o.shipping.company) || '顺丰速运');
   const initNo = keep ? keep.no : ((o.shipping && o.shipping.no) || 'SF' + Math.floor(1e9 + Math.random() * 9e9));
   const html =

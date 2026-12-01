@@ -51,6 +51,7 @@
         <text class="k">订单编号</text>
         <text class="v">{{order.id}}<text class="cp" bindtap="copyId">复制</text></text>
       </view>
+      <view class="irow"><text class="k">配送方式</text><text class="v">{{order.deliveryText}}</text></view>
       <view class="irow"><text class="k">下单时间</text><text class="v">{{order.createdAt}}</text></view>
       <view class="irow" wx:if="{{order.paidAt}}"><text class="k">支付时间</text><text class="v">{{order.paidAt}}</text></view>
       <view class="irow" wx:if="{{order.shippedAt}}"><text class="k">发货时间</text><text class="v">{{order.shippedAt}}</text></view>
@@ -94,6 +95,11 @@
         <button class="btn btn-ghost bar-btn" open-type="contact" session-from="order-detail" bindcontact="noop">联系商家</button>
         <button class="btn btn-primary bar-btn" bindtap="refresh">刷新进度</button>
       </block>
+      <block wx:elif="{{order.status == 'paid' && order.pickup}}">
+        <button class="btn btn-ghost bar-btn" wx:if="{{order.refundable}}" bindtap="refund">申请售后</button>
+        <button class="btn btn-ghost bar-btn" open-type="contact" session-from="order-detail" bindcontact="noop">联系商家</button>
+        <button class="btn btn-primary bar-btn" bindtap="confirm">确认提货</button>
+      </block>
       <block wx:elif="{{order.status == 'paid'}}">
         <button class="btn btn-ghost bar-btn" wx:if="{{order.refundable}}" bindtap="refund">申请售后</button>
         <button class="btn btn-ghost bar-btn" open-type="contact" session-from="order-detail" bindcontact="noop">联系商家</button>
@@ -109,7 +115,7 @@
         <button class="btn btn-ghost bar-btn" bindtap="again">再次购买</button>
         <button class="btn btn-ghost bar-btn" wx:if="{{order.reviewed}}" disabled>已评价</button>
         <button class="btn btn-ghost bar-btn" wx:else bindtap="review">评价</button>
-        <button class="btn btn-primary bar-btn" bindtap="logistics">查看物流</button>
+        <button class="btn btn-primary bar-btn" wx:if="{{!order.pickup}}" bindtap="logistics">查看物流</button>
       </block>
       <block wx:elif="{{order.status == 'refunded'}}">
         <button class="btn btn-ghost bar-btn" bindtap="again">再次购买</button>

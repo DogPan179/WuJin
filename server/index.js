@@ -164,10 +164,13 @@ function shippingCfg(db) {
     && Number.isFinite(lng) && Number.isFinite(lat)
     && Math.abs(lng) <= 180 && Math.abs(lat) <= 90 && !(lng === 0 && lat === 0);
   const modeRaw = values['shipping.chargeMode'];
+  const deliveryRaw = values['shipping.delivery'];
   return {
     fee: fee === null ? 800 : fee,
     freeLine: freeLine === null ? 9900 : freeLine,
     mode: modeRaw === 'distance' ? 'distance' : modeRaw === 'weight' ? 'weight' : 'goods',
+    // 自提订单不收运费；both 表示买家在结算页自选快递或自提
+    delivery: deliveryRaw === 'express' || deliveryRaw === 'pickup' ? deliveryRaw : 'both',
     origin: hasOrigin ? { lng, lat } : null,
     defWeight: defWeight === null ? 1 : defWeight,
     values
@@ -876,6 +879,9 @@ function createServer({ env = process.env, payment = wpay } = {}) {
           totals.set(it.id, (totals.get(it.id) || 0) + it.count);
         }
         const cfg = shippingCfg(current);
+        // 配送方式：快递 express / 到店自提 pickup。商家只开通一种时强制该种；自提整单不收运费
+        const pickup = cfg.delivery === 'pickup' || (cfg.delivery !== 'express' && b.delivery === 'pickup');
+        const delivery = pickup ? 'pickup' : 'express';
         const items = [];
         let subtotal = 0;
         let shipFee = 0; // 按件计费：运费按「商品种类」累加，同一商品买多件只收一次该商品的运费
@@ -894,7 +900,7 @@ function createServer({ env = process.env, payment = wpay } = {}) {
         // 按公里计费：用收货点与发货地的直线距离 × 里程系数，再套公里阶梯
         let distanceKm = null;
         let distanceSource = '';
-        if (cfg.mode === 'distance') {
+        if (cfg.mode === 'distance' && !pickup) {
           const lat = Number(b.address && b.address.lat);
           const lng = Number(b.address && b.address.lng);
           const hasPoint = Number.isFinite(lat) && Number.isFinite(lng)
@@ -917,10 +923,12 @@ function createServer({ env = process.env, payment = wpay } = {}) {
           totalWeightKg = Math.round(totalWeightKg * 1000) / 1000;
           shipFee = siteCfg.weightFee(totalWeightKg, cfg.values);
         }
-        // 商品合计达到包邮门槛整单免运费；门槛为 0 表示不设包邮
-        const fee = cfg.freeLine > 0 && subtotal >= cfg.freeLine ? 0 : shipFee;
+        // 自提不收运费；快递在商品合计达到免运费金额时整单免运费，0 表示不设免运费
+        const fee = pickup ? 0 : (cfg.freeLine > 0 && subtotal >= cfg.freeLine ? 0 : shipFee);
         if (subtotal + fee > 100000000) return bad(res, 400, '订单金额超限');
         const address = { name: text(b.address?.name, 80), phone: text(b.address?.phone, 11), text: text(b.address?.text, 300) };
+        // 自提只要联系人与手机号，不需要快递地址
+        if (pickup && !address.text) address.text = '到店自提';
         if (!address.name || !address.text) return bad(res, 400, '收货地址不完整');
         const addrLat = Number(b.address?.lat);
         const addrLng = Number(b.address?.lng);
@@ -949,7 +957,7 @@ function createServer({ env = process.env, payment = wpay } = {}) {
         const order = {
           id: 'WJ' + day.replace(/-/g, '') + randomBytes(9).toString('hex'), status: 'pending', day, createdAt: nowStr,
           items, fee: fee / 100, discount: discount / 100, total: payable / 100, address, remark: text(b.remark, 500),
-          owner: customer.owner, mode: mode === 'mock' ? 'mock' : 'v3'
+          owner: customer.owner, mode: mode === 'mock' ? 'mock' : 'v3', delivery
         };
         if (distanceKm !== null) {
           order.feeMode = 'distance';
@@ -1154,8 +1162,11 @@ function createServer({ env = process.env, payment = wpay } = {}) {
         }
         storage.save();
         return ok(res, { review: created[0] || null, reviews: created });
-      } else if (action === 'confirm' && !admin) {
-        if (o.status !== 'shipped') return bad(res, 409, '仅待收货订单可确认收货');
+      } else if (action === 'confirm') {
+        // 自提订单没有发货环节：已付款即可确认提货（买家或商家都能点）；快递订单仍只允许买家确认收货
+        const pickupDone = o.delivery === 'pickup' && o.status === 'paid';
+        const buyerDone = o.status === 'shipped' && !admin;
+        if (!pickupDone && !buyerDone) return bad(res, 409, '仅待收货订单可确认收货');
         o.status = 'done'; o.doneAt = fmtNow(); storage.save();
       } else if (action === 'pay' && !admin) {
         if (o.status !== 'pending') return bad(res, 409, '订单状态不可支付');

@@ -88,21 +88,28 @@ const SITE_GROUPS = [
           { value: 'weight', label: '按重量计费（首重+续重）' }
         ],
         hint: '按件：沿用每件商品的运费；按公里：按收货点与发货地的距离阶梯收费；按重量：按整单总重量的首重+续重收费' },
+      { key: 'shipping.delivery', label: '配送方式', type: 'select', max: 8, default: 'both',
+        options: [
+          { value: 'both', label: '快递 + 自提（买家自选）' },
+          { value: 'express', label: '仅快递配送' },
+          { value: 'pickup', label: '仅到店自提' }
+        ],
+        hint: '自提订单不收取运费；选择「仅快递」或「仅自提」时结算页只显示这一种方式' },
       { key: 'shipping.defaultWeight', label: '默认单件重量（kg）', max: 6, default: '1',
         pattern: '^\\d{1,3}(?:\\.\\d{1,3})?$', patternError: '重量需为 0–999 之间的数字，最多三位小数',
         hint: '按重量计费时，商品未填写重量的按此重量计算（0 表示不计重量）' },
-      { key: 'shipping.weightBase', label: '首重重量（kg）', max: 6, default: '1',
+      { key: 'shipping.weightBase', label: '首重重量（kg）', max: 6, default: '2',
         pattern: '^\\d{1,3}(?:\\.\\d{1,3})?$', patternError: '首重需为 0–999 之间的数字，最多三位小数',
-        hint: '顺丰式计费：总重量不超过首重时只收首重运费' },
-      { key: 'shipping.weightBaseFee', label: '首重运费（元）', max: 8, default: '10',
+        hint: '总重量不超过首重时只收首重运费；商品重量会自动累加' },
+      { key: 'shipping.weightBaseFee', label: '首重运费（元）', max: 8, default: '8',
         pattern: '^\\d{1,5}(?:\\.\\d{1,2})?$', patternError: '首重运费需为 0–99999 之间的数字，最多两位小数',
-        hint: '首重以内的运费' },
+        hint: '首重以内的运费，如「2kg 以内 8 元」填 2 和 8' },
       { key: 'shipping.weightStep', label: '续重单位（kg）', max: 6, default: '1',
         pattern: '^\\d{1,3}(?:\\.\\d{1,3})?$', patternError: '续重单位需为 0–999 之间的数字，最多三位小数',
         hint: '超出首重的部分，按此单位向上取整计数（填 0 按 1kg 处理）' },
-      { key: 'shipping.weightStepFee', label: '每续重单位运费（元）', max: 8, default: '5',
+      { key: 'shipping.weightStepFee', label: '每续重单位运费（元）', max: 8, default: '2',
         pattern: '^\\d{1,5}(?:\\.\\d{1,2})?$', patternError: '续重运费需为 0–99999 之间的数字，最多两位小数',
-        hint: '每满一个续重单位加收的运费，如首重 1kg 10 元、续重 1kg 5 元' },
+        hint: '每满一个续重单位加收的运费，如「2kg 以内 8 元、每多 1kg 加 2 元」填 1 和 2' },
       { key: 'shipping.originLng', label: '发货地经度', max: 12, default: '', optional: true,
         pattern: '^-?\\d{1,3}(?:\\.\\d{1,6})?$', patternError: '经度需为 -180 到 180 之间的数字',
         hint: '按公里计费时用于计算距离；点右侧「📍 当前位置」可自动填写' },
@@ -118,16 +125,16 @@ const SITE_GROUPS = [
         hint: '超出阶梯表最后一档后，每多 1 公里加收；填 0 表示超出后不再加价' },
       { key: 'shipping.maxFee', label: '运费封顶（元）', max: 8, default: '0',
         pattern: '^\\d{1,5}(?:\\.\\d{1,2})?$', patternError: '封顶金额需为 0–99999 之间的数字，最多两位小数',
-        hint: '按公里计费的最高运费；填 0 表示不封顶' },
+        hint: '按公里 / 按重量计费的最高运费；填 0 表示不封顶' },
       { key: 'shipping.distanceFactor', label: '里程系数', max: 6, default: '1.2',
         pattern: '^[1-9](?:\\.\\d{1,2})?$', patternError: '里程系数需为 1–9.99 之间的数字，最多两位小数',
         hint: '直线距离 × 系数 = 计费里程，用于补偿绕行，常用 1.2–1.5' },
       { key: 'shipping.defaultFee', label: '默认运费（元/件商品）', max: 8, default: '8',
         pattern: '^\\d{1,5}(?:\\.\\d{1,2})?$', patternError: '默认运费需为 0–99999 之间的数字，最多两位小数',
         hint: '按件计费时，商品未单独设置运费使用；单个商品只收一次，多件不加倍' },
-      { key: 'shipping.freeThreshold', label: '满额包邮（元）', max: 8, default: '99',
-        pattern: '^\\d{1,5}(?:\\.\\d{1,2})?$', patternError: '包邮门槛需为 0–99999 之间的数字，最多两位小数',
-        hint: '商品合计达到该金额整单免运费（两种计费方式都生效）；填 0 表示永远不免运费' }
+      { key: 'shipping.freeThreshold', label: '免运费金额（元）', max: 8, default: '99',
+        pattern: '^\\d{1,5}(?:\\.\\d{1,2})?$', patternError: '免运费金额需为 0–99999 之间的数字，最多两位小数',
+        hint: '商品合计（不含运费）达到该金额时，快递订单整单免运费，三种计费方式都生效；自提订单始终免运费；填 0 表示快递不设免运费' }
     ]
   },
   {
@@ -300,10 +307,10 @@ function weightFee(totalKg, cfg) {
     const n = Number(v[key]);
     return Number.isFinite(n) && n >= 0 ? n : fallback;
   };
-  const baseKg = pick('shipping.weightBase', 1) || 1;
-  const baseFee = Math.round(pick('shipping.weightBaseFee', 10) * 100);
+  const baseKg = pick('shipping.weightBase', 2) || 1;
+  const baseFee = Math.round(pick('shipping.weightBaseFee', 8) * 100);
   const stepKg = pick('shipping.weightStep', 1) || 1;
-  const stepFee = Math.round(pick('shipping.weightStepFee', 5) * 100);
+  const stepFee = Math.round(pick('shipping.weightStepFee', 2) * 100);
   let cents = baseFee;
   if (Number.isFinite(kg) && kg > baseKg + 1e-9) {
     cents = baseFee + Math.ceil((kg - baseKg) / stepKg - 1e-9) * stepFee;

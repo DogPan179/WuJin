@@ -1,16 +1,17 @@
 <view class="page">
-  <!-- 快递地址 -->
+  <!-- 配送方式：快递地址 / 到店自提 -->
   <view class="addr" bindtap="pickAddr">
-    <text class="pin">📍</text>
+    <text class="pin">{{pickupMode ? '🏬' : '📍'}}</text>
     <view class="bd" wx:if="{{addr}}">
       <view class="p1">{{addr.name}}<text>{{addr.phone}}</text>
         <text class="def" wx:if="{{addr.def}}">默认</text>
       </view>
-      <view class="p2">{{addr.region[0]}}{{addr.region[1]}}{{addr.region[2]}} {{addr.detail}}</view>
+      <view class="p2" wx:if="{{pickupMode}}">到店自提 · 无需快递地址</view>
+      <view class="p2" wx:else>{{addr.region[0]}}{{addr.region[1]}}{{addr.region[2]}} {{addr.detail}}</view>
     </view>
     <view class="bd" wx:else>
-      <view class="p1">{{s.checkoutAddrEmpty}}</view>
-      <view class="p2">{{s.checkoutAddrEmptySub}}</view>
+      <view class="p1">{{pickupMode ? '填写联系人与手机号' : s.checkoutAddrEmpty}}</view>
+      <view class="p2">{{pickupMode ? '自提时用于商家核对联系' : s.checkoutAddrEmptySub}}</view>
     </view>
     <text class="arr">›</text>
   </view>
@@ -42,8 +43,15 @@
   </view>
 
   <block wx:if="{{items.length}}">
-    <view class="co-cell"><text class="k">配送方式</text><text class="v">{{s.checkoutDelivery}}</text></view>
-    <view class="co-cell co-km" wx:if="{{distanceMode}}">
+    <view class="co-cell" wx:if="{{canPickDelivery}}">
+      <text class="k">配送方式</text>
+      <view class="co-tabs">
+        <text class="co-tab {{delivery === 'express' ? 'on' : ''}}" data-v="express" bindtap="chooseDelivery">快递配送</text>
+        <text class="co-tab {{delivery === 'pickup' ? 'on' : ''}}" data-v="pickup" bindtap="chooseDelivery">到店自提</text>
+      </view>
+    </view>
+    <view class="co-cell" wx:else><text class="k">配送方式</text><text class="v">{{deliveryText}}</text></view>
+    <view class="co-cell co-km" wx:if="{{distanceMode && !pickupMode}}">
       <text class="k">配送距离</text>
       <view class="km-box">
         <block wx:if="{{distanceKm > 0}}">
@@ -57,7 +65,7 @@
         </view>
       </view>
     </view>
-    <view class="co-cell" wx:if="{{weightMode}}">
+    <view class="co-cell" wx:if="{{weightMode && !pickupMode}}">
       <text class="k">总重量</text>
       <text class="v">{{weightText}} kg</text>
     </view>

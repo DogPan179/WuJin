@@ -85,7 +85,9 @@ Page({
     this.setData({
       loading: false,
       error: '',
-      statusHint: HINTS[o.status] || '',
+      statusHint: o.status === 'paid' && o.delivery === 'pickup'
+        ? '商家备货完成后可到店提货，拿到商品后点「确认提货」'
+        : (HINTS[o.status] || ''),
       order: Object.assign({}, o, {
         items,
         count: items.reduce((s, i) => s + Number(i.count || 0), 0),
@@ -95,6 +97,8 @@ Page({
         discountText: discount > 0 ? money(discount) : '',
         statusText: site.get('status.' + o.status) || api.STATUS_TEXT[o.status] || o.status,
         shippingNo: (o.shipping && o.shipping.no) || '',
+        pickup: o.delivery === 'pickup',
+        deliveryText: o.delivery === 'pickup' ? '到店自提（免运费）' : '快递配送',
         refund: rf,
         refundable: (o.afterSaleOpen === true || o.refundable === true)
           && (!rf || rf.state === 'rejected' || rf.state === 'failed' || rf.state === 'cancelled' || rf.state === 'abnormal')
@@ -180,8 +184,9 @@ Page({
   },
 
   confirm() {
+    const pickup = this.data.order && this.data.order.pickup;
     api.confirmOrder(this.data.id).then(() => {
-      wx.showToast({ title: '已确认收货', icon: 'success' });
+      wx.showToast({ title: pickup ? '已确认提货' : '已确认收货', icon: 'success' });
       this.load();
     }).catch(err => wx.showToast({ title: (err && err.message) || '操作失败', icon: 'none' }));
   },

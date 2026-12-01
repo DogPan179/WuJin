@@ -181,7 +181,8 @@ function createOrder(payload) {
       id, status: 'pending',
       createdAt: new Date().toLocaleString('zh-CN', { hour12: false }),
       items: payload.items, fee: payload.fee, total: payload.total,
-      address: payload.address, customerId: 'local'
+      address: payload.address, customerId: 'local',
+      delivery: payload.delivery === 'pickup' ? 'pickup' : 'express'
     };
     orders.unshift(order);
     saveLocalOrders(orders);
@@ -192,6 +193,8 @@ function createOrder(payload) {
     address: payload.address,
     remark: payload.remark
   };
+  // 配送方式：pickup=到店自提（服务端整单免运费），express=快递
+  if (payload.delivery === 'pickup') body.delivery = 'pickup';
   // 可选：手填配送公里数（按公里计费且收货地址没有经纬度时使用，服务端会复核范围 0–500）
   if (payload.distanceKm > 0) body.distanceKm = payload.distanceKm;
   // 可选：使用哪张用户券（userCoupons.id），服务端校验归属/未使用/未过期/门槛

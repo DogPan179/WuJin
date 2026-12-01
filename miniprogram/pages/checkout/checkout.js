@@ -24,7 +24,9 @@ Page({
     feeLabel: '', feeFreeLabel: '',
     remark: '', submitting: false, showPrivacy: false, payStatus: 'unknown', s: {},
     distanceMode: false, distanceKm: 0, distanceSource: '', manualKm: '', locating: false, feePending: false,
-    pointLat: 0, pointLng: 0, weightMode: false, weightText: '0'
+    pointLat: 0, pointLng: 0, weightMode: false, weightText: '0',
+    // 配送方式：快递 express / 到店自提 pickup；canPickDelivery 为假表示商家只开通了一种，不显示切换
+    delivery: 'express', deliveryText: '', pickupMode: false, canPickDelivery: false
   },
   // 按公里计费时的站点配置（单位：公里 / 元）
   distanceCfg() {
@@ -53,6 +55,18 @@ Page({
   },
   isDistanceMode() { return site.get('shipping.chargeMode') === 'distance'; },
   isWeightMode() { return site.get('shipping.chargeMode') === 'weight'; },
+  // 商家开通的配送方式：both=买家在结算页自选，express/pickup=只开通一种
+  deliveryMode() {
+    const raw = site.get('shipping.delivery');
+    return raw === 'express' || raw === 'pickup' ? raw : 'both';
+  },
+  // 当前这单是不是自提（自提整单免运费，也不需要快递地址与公里数）
+  isPickup() {
+    return this.deliveryMode() === 'pickup' || (this.deliveryMode() === 'both' && this.data.delivery === 'pickup');
+  },
+  deliveryLabel() {
+    return this.data.delivery === 'pickup' ? '到店自提' : site.get('checkout.delivery');
+  },
 
   onShow() {
     this.applySite();
@@ -74,15 +88,38 @@ Page({
 
   // 应用商家后台配置的文案与图片
   applySite() {
-    const distanceMode = this.isDistanceMode();
-    const patch = { s: site.snapshot(), distanceMode, weightMode: this.isWeightMode() };
+    const mode = this.deliveryMode();
+    // 商家只开通一种时强制该种；两种都开通时保留买家已选的
+    const delivery = mode === 'pickup' ? 'pickup' : mode === 'express' ? 'express'
+      : (this.data.delivery === 'pickup' ? 'pickup' : 'express');
+    const patch = {
+      s: site.snapshot(),
+      distanceMode: this.isDistanceMode(),
+      weightMode: this.isWeightMode(),
+      delivery,
+      pickupMode: delivery === 'pickup',
+      canPickDelivery: mode === 'both',
+      deliveryText: delivery === 'pickup' ? '到店自提' : site.get('checkout.delivery')
+    };
     if (this.data.items.length) Object.assign(patch, this.feeLabels(this.data.feeText));
     this.setData(patch);
+    if (this.data.items.length) this.estimate();
+  },
+
+  // 结算页切换快递 / 自提：自提整单免运费
+  chooseDelivery(e) {
+    const value = e.currentTarget.dataset.v === 'pickup' ? 'pickup' : 'express';
+    if (!this.data.canPickDelivery || value === this.data.delivery) return;
+    this.setData({ delivery: value, pickupMode: value === 'pickup' });
+    this.setData({ deliveryText: this.deliveryLabel() });
+    this.estimate();
   },
 
   feeLabels(feeText) {
     const note = site.get('checkout.freeShippingNote');
     const line = siteCents('shipping.freeThreshold', 9900);
+    // 自提没有运费，运费行固定显示免运费
+    if (this.isPickup()) return { feeLabel: '¥0.00（到店自提免运费）', feeFreeLabel: '¥0.00（到店自提免运费）' };
     // 包邮门槛为 0 表示不设包邮，此时按当前计费方式提示
     const tip = line > 0 ? ('满 ' + money(line / 100) + ' 包邮')
       : (this.isDistanceMode() ? '按公里计费' : this.isWeightMode() ? '按重量计费' : '按件计费');
@@ -106,7 +143,7 @@ Page({
 
   // 已选地址带经纬度时自动估算公里数（只读缓存坐标，不额外拉起定位弹窗）
   autoLocate() {
-    if (!this.isDistanceMode()) return;
+    if (!this.isDistanceMode() || this.isPickup()) return;
     const addr = this.data.addr;
     if (!addr || !addr.lat || !addr.lng || this.data.distanceSource === 'manual') return;
     const cfg = this.distanceCfg();
@@ -205,9 +242,10 @@ Page({
     const subCents = Math.round((this._sub || 0) * 100);
     const freeLine = siteCents('shipping.freeThreshold', 9900);
     const km = num(this.data.distanceKm);
+    const pickup = this.isPickup();
     let hadFee = false;
     let fee = 0;
-    if (items.length === 0) {
+    if (items.length === 0 || pickup) {
       fee = 0;
     } else if (distanceMode) {
       hadFee = km > 0;
@@ -221,14 +259,14 @@ Page({
       hadFee = items.reduce((s, i) => s + i.shipCents, 0) > 0;
       fee = items.reduce((s, i) => s + i.shipCents, 0) / 100;
     }
-    if (freeLine > 0 && subCents >= freeLine) fee = 0;
+    if (!pickup && freeLine > 0 && subCents >= freeLine) fee = 0;
     // 按公里计费、还没取到距离且未达包邮门槛时不显示 ¥0.00，避免被误读成包邮
-    const feePending = distanceMode && items.length > 0 && !(km > 0) && !(freeLine > 0 && subCents >= freeLine);
+    const feePending = !pickup && distanceMode && items.length > 0 && !(km > 0) && !(freeLine > 0 && subCents >= freeLine);
     this.setData(Object.assign({
       fee,
       feeText: money(fee),
       feePending,
-      freeShip: items.length > 0 && hadFee && fee === 0
+      freeShip: items.length > 0 && (pickup || (hadFee && fee === 0))
     }, this.feeLabels(money(fee))));
     this.compute();
   },
@@ -407,9 +445,10 @@ Page({
   submit() {
     const { addr, items, total, fee, remark, submitting, payStatus, couponId } = this.data;
     if (submitting) return;
+    const pickup = this.isPickup();
     if (!addr) {
       // 没有地址时不要只把按钮置灰（真机上会像“点不动”），直接引导去新增
-      wx.showToast({ title: '请先填写收货地址', icon: 'none' });
+      wx.showToast({ title: pickup ? '请先选择或新增地址以填写联系人' : '请先填写收货地址', icon: 'none' });
       setTimeout(() => { this.pickAddr(); }, 600);
       return;
     }
@@ -419,7 +458,7 @@ Page({
       return;
     }
     if (!items.length) { wx.showToast({ title: '没有待结算商品', icon: 'none' }); return; }
-    if (this.isDistanceMode() && !(num(this.data.distanceKm) > 0)) {
+    if (!pickup && this.isDistanceMode() && !(num(this.data.distanceKm) > 0)) {
       wx.showToast({ title: '请先点击「获取位置」或填写配送公里数', icon: 'none', duration: 2500 });
       return;
     }
@@ -440,10 +479,15 @@ Page({
     const payload = {
       items: items.map(i => ({ id: i.id, name: i.name, price: i.price, count: i.count, em: i.em, bg: i.bg, image: i.image || '' })),
       fee, total: Number(total), remark,
-      address: { name: addr.name, phone: addr.phone, text: addr.region.join('') + ' ' + addr.detail }
+      // 自提不需要快递地址，服务端会按「到店自提」记账
+      delivery: pickup ? 'pickup' : 'express',
+      address: {
+        name: addr.name, phone: addr.phone,
+        text: pickup ? '到店自提' : (addr.region || []).join('') + ' ' + addr.detail
+      }
     };
     // 按公里计费：位置可用时带上收货点经纬度（服务端自己算距离），否则带手填公里数
-    if (this.isDistanceMode()) {
+    if (!pickup && this.isDistanceMode()) {
       const km = num(this.data.distanceKm);
       // 结算页「获取位置」选的点优先，其次用地址簿里的坐标；两者都没有才送手填公里数
       const lat = num(this.data.pointLat) || num(addr.lat);
